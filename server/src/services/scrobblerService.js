@@ -193,8 +193,9 @@ class ScrobblersManager {
     this.scrobblersSecurity = {}
 
     for (const agent of this.scrobblers) {
-      const settings = configManager.get(`preferences.integrations.${agent.id}.scrobbler`)
-      const security = configManager.get(`preferences.integrations.${agent.id}.security`)
+      // 首次启动时这些偏好还不存在，必须兜底，否则 registerScrobblers 抛错会中断整个启动流程
+      const settings = configManager.get(`preferences.integrations.${agent.id}.scrobbler`) ?? {}
+      const security = configManager.get(`preferences.integrations.${agent.id}.security`) ?? {}
 
       let pwd = security.password ?? ''
       if (pwd) {

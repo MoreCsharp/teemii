@@ -48,6 +48,9 @@ async function ormConnect (path) {
     orm.suggestion = require('../models/suggestion')(orm.sequelize, orm.Sequelize)
     orm.job = require('../models/job')(orm.sequelize, orm.Sequelize)
     orm.entityJob = require('../models/entityJob')(orm.sequelize, orm.Sequelize)
+    // 本地库（直读式）新增
+    orm.sourceRoot = require('../models/sourceRoot')(orm.sequelize, orm.Sequelize)
+    orm.archiveState = require('../models/archiveState')(orm.sequelize, orm.Sequelize)
 
     // relations
     orm.manga.hasMany(orm.chapter, { as: 'chapters', foreignKey: 'mangaId' })

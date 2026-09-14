@@ -8,7 +8,8 @@
     "settings": "Settings",
     "backend_loading": "Loading...",
     "backend_running": "Backend is running",
-    "backend_stopped": "Backend is stopped"
+    "backend_stopped": "Backend is stopped",
+    "library": "Library"
   },
   "general": {
     "search": "Search",
@@ -99,7 +100,7 @@
   },
   "empty": {
     "title": "It's a Bit Empty Here!",
-    "subtitle": "It seems like your manga collection is empty. Don't worry, I'm here to help you.\n Just hit that 'Search Manga' button to get started. \uD83D\uDCDA✨.",
+    "subtitle": "It seems like your manga collection is empty. Don't worry, I'm here to help you.\n Just hit that 'Search Manga' button to get started. 📚✨.",
     "no_chapters": "Teemii didn't find any chapters!"
   },
   "activity": {
@@ -212,5 +213,34 @@
     "welcome_title": "Welcome back!",
     "welcome_subtitle": "Please sign in to continue to Teemii.",
     "sign_in": "Sign In"
+  },
+  "library": {
+    "directories": "Directories",
+    "add_directory": "Add a directory to scan",
+    "path_hint": "Teemii scans this directory recursively for .cbz / .cbr archives. Files are read in place — nothing is copied or extracted.",
+    "add": "Add",
+    "added": "Added directory: {{path}}",
+    "add_failed": "Failed to add the directory",
+    "removed": "Removed directory: {{path}}",
+    "remove": "Remove",
+    "no_directories": "No directory configured yet. Add one above, then hit Scan.",
+    "scan": "Scan",
+    "scan_all": "Scan all",
+    "scan_started": "Scan started, this page refreshes automatically.",
+    "scanning": "Scanning…",
+    "auto_scan": "Auto scan",
+    "enabled": "Enabled",
+    "last_scan": "Last scan",
+    "never_scanned": "Never scanned",
+    "status_ready": "ready",
+    "status_error": "failed",
+    "status_missing": "missing",
+    "imported": "imported",
+    "skipped": "skipped",
+    "failed": "failed",
+    "archives": "Archives",
+    "archive_path": "Archive",
+    "archive_status": "Status",
+    "archive_pages": "Pages"
   }
 }

@@ -39,10 +39,10 @@
         <h1 class="mb-4 text-2xl font-semibold text-main-800 dark:text-white">It's a Bit Empty Here!</h1>
         <p class="mb-6 text-main-600 dark:text-darkLight-50"> It seems like your manga collection is empty. Don't worry,
           I'm here to help you.
-          <br> Just hit that 'Search Manga' button to get started. 📚✨.</p>
-        <router-link to="/search"
+          <br> Add a folder on the Library page and Teemii will scan it for cbz / cbr archives. 📚✨</p>
+        <router-link to="/library"
                      class="inline-block rounded-md bg-accent-500 px-6 py-3 text-lg text-white dark:bg-darkAccent-500">
-          Search a manga
+          {{ t('navigation.library') }}
         </router-link>
       </div>
     </div>

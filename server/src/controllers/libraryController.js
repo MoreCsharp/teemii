@@ -10,6 +10,8 @@ const EntityJobService = require('../libra/services/EntityJobService')
 const _ = require('lodash')
 const { searchInIndex } = require('../services/indexerService')
 const { getPagination, getPagingData } = require('../services/common')
+const archive = require('../libra/archive')
+const libraryScan = require('../services/libraryScanService')
 
 async function buildJobsList (jobs) {
   // for each job associate the manga or chapter
@@ -195,6 +197,53 @@ module.exports = class LibraryController {
         return res.status(404).json({ message: 'Page not found' })
       }
 
+      // ---- 直读式：页来自压缩包内的条目，磁盘上没有独立图片 ----
+      if (page.entryName && page.archivePath) {
+        if (page.isMissing) {
+          return res.status(410).json({ message: 'Archive is gone from disk, please rescan' })
+        }
+        const archiveStat = fs.existsSync(page.archivePath)
+          ? fs.statSync(page.archivePath)
+          : null
+        if (!archiveStat) {
+          logger.error({ archivePath: page.archivePath }, 'Archive does not exist:')
+          return res.status(410).json({ message: 'Archive not found, please rescan' })
+        }
+
+        // 条件请求：归档不变则页内容不变，可直接 304，翻页时省掉解压开销
+        const etag = `"${page.id}-${Math.round(archiveStat.mtimeMs)}-${Buffer.from(page.entryName).toString('base64').slice(0, 16)}"`
+        res.set({
+          ETag: etag,
+          'Last-Modified': new Date(archiveStat.mtimeMs).toUTCString(),
+          'Cache-Control': 'private, max-age=3600'
+        })
+        if (req.headers['if-none-match'] === etag) {
+          return res.status(304).end()
+        }
+
+        res.type(page.mimeType || 'application/octet-stream')
+
+        let stream
+        try {
+          stream = await archive.openPageStream(page.archivePath, page.entryName)
+        } catch (e) {
+          logger.error({ err: e, entry: page.entryName }, 'Failed to open page stream')
+          return res.status(500).json({ message: 'Failed to read page from archive' })
+        }
+
+        stream.on('error', (e) => {
+          logger.error({ err: e, entry: page.entryName }, 'Error streaming page from archive')
+          if (!res.headersSent) {
+            res.status(500).json({ message: 'Error reading page from archive' })
+          } else {
+            res.destroy(e)
+          }
+        })
+
+        return stream.pipe(res)
+      }
+
+      // ---- 兼容旧的落盘式页 ----
       const filepath = path.resolve(page.path)
       if (!fs.existsSync(filepath)) {
         logger.error({ filepath }, 'Image file does not exist at path:')
@@ -858,6 +907,96 @@ module.exports = class LibraryController {
     } catch (err) {
       logger.error({ err }, 'mangasLookup failed.')
       res.status(500).send('An exception occurred.')
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 本地库：目录扫描（直读式）
+  // ------------------------------------------------------------------
+
+  /** 列出扫描目录 */
+  async getScanRoots (req, res) {
+    try {
+      res.status(200).json(await libraryScan.listRoots())
+    } catch (err) {
+      logger.error({ err }, 'getScanRoots failed.')
+      res.status(500).json({ message: err.message })
+    }
+  }
+
+  /** 新增扫描目录 */
+  async addScanRoot (req, res) {
+    try {
+      const row = await libraryScan.addRoot(req.body?.path)
+      res.status(201).json(row)
+    } catch (err) {
+      logger.error({ err }, 'addScanRoot failed.')
+      res.status(400).json({ message: err.message })
+    }
+  }
+
+  /** 修改扫描目录（启用/自动扫描开关） */
+  async updateScanRoot (req, res) {
+    try {
+      const row = await libraryScan.setRoot(req.params.id, req.body || {})
+      res.status(200).json(row)
+    } catch (err) {
+      logger.error({ err }, 'updateScanRoot failed.')
+      res.status(400).json({ message: err.message })
+    }
+  }
+
+  /** 删除扫描目录（默认只删配置不动数据） */
+  async deleteScanRoot (req, res) {
+    try {
+      await libraryScan.removeRoot(req.params.id, { purge: req.query.purge === 'true' })
+      res.status(200).json({ success: true })
+    } catch (err) {
+      logger.error({ err }, 'deleteScanRoot failed.')
+      res.status(400).json({ message: err.message })
+    }
+  }
+
+  /**
+   * 触发扫描。
+   * 带 path 则只扫该目录；否则扫全部启用目录。
+   * 默认异步执行（扫描可能很久），wait=1 时同步等待结果。
+   */
+  async triggerScan (req, res) {
+    const rootPath = req.body?.path
+    const wait = req.query.wait === '1' || req.body?.wait === true
+
+    if (libraryScan.isRunning()) {
+      return res.status(409).json({ message: '扫描已在进行中', running: libraryScan.isRunning() })
+    }
+
+    const run = async () => {
+      if (rootPath) return await libraryScan.scanRoot(rootPath)
+      return await libraryScan.scanAll()
+    }
+
+    try {
+      if (wait) {
+        return res.status(200).json(await run())
+      }
+      // 后台执行，接口立即返回，前端轮询 status
+      run().then(r => logger.info(`本地库: 后台扫描完成 ${JSON.stringify(r).slice(0, 300)}`))
+        .catch(e => logger.error({ err: e }, '本地库: 后台扫描失败'))
+      return res.status(202).json({ started: true, path: rootPath || null })
+    } catch (err) {
+      logger.error({ err }, 'triggerScan failed.')
+      res.status(500).json({ message: err.message })
+    }
+  }
+
+  /** 扫描状态（目录列表 + 归档状态计数） */
+  async getScanStatus (req, res) {
+    try {
+      const data = await libraryScan.status()
+      res.status(200).json({ ...data, running: libraryScan.isRunning() })
+    } catch (err) {
+      logger.error({ err }, 'getScanStatus failed.')
+      res.status(500).json({ message: err.message })
     }
   }
 }

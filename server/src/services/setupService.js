@@ -13,6 +13,29 @@ const { QueueMode } = require('../libra/queues/Queue')
 const { configManager, BACKUP_DIR, LOGS_DIR, CONFIG_DIR, TEMP_DIR } = require('../loaders/configManager')
 const CBxImportWorker = require('../libra/workers/ComicBookArchiveImportWorker')
 const ScrobblersWorker = require('../libra/workers/ScrobblersWorker')
+const libraryScan = require('./libraryScanService')
+const { CronJob } = require('cron')
+
+/** 本地库定时扫描（增量，开销很小；具体间隔可后续做成偏好项） */
+const LOCAL_SCAN_CRON = process.env.TEEMII_SCAN_CRON || '*/10 * * * *'
+let localScanJob = null
+
+function startLocalScanScheduler () {
+  if (localScanJob) return localScanJob
+  localScanJob = new CronJob(LOCAL_SCAN_CRON, async () => {
+    try {
+      if (libraryScan.isRunning()) return
+      const result = await libraryScan.scanAll({ onlyAuto: true })
+      if (result.imported || result.missing) {
+        logger.info(`本地库: 定时扫描完成，新增 ${result.imported}，跳过 ${result.skipped}，失败 ${result.failed}，消失 ${result.missing}`)
+      }
+    } catch (e) {
+      logger.error({ err: e }, '本地库: 定时扫描出错')
+    }
+  }, null, true)
+  logger.info(`本地库: 定时扫描已启动，cron = ${LOCAL_SCAN_CRON}`)
+  return localScanJob
+}
 
 async function createDefaultJobs () {
   try {
@@ -94,6 +117,9 @@ async function createDefaultJobs () {
     // await queueManager.runImmediateJob('computeSuggesterQueue', computeSuggesterJob)
     // await queueManager.injectJobs('cbxImportQueue', [testImportCBZ])
     await queueManager.runImmediateJob('maintenanceQueue', maintenanceJob)
+
+    // 本地库：目录扫描定时任务（手动触发走 /api/v1/library/scan）
+    startLocalScanScheduler()
   } catch (e) {
     logger.error({ err: e }, 'createDefaultJobs error')
     throw e

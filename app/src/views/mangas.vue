@@ -9,9 +9,9 @@
         <p class="mb-6 mt-0.5 flex items-center pt-4 font-medium text-main-400 dark:text-light-500">
           {{ t('empty.subtitle') }}
         </p>
-        <router-link to="/search"
+        <router-link to="/library"
                      class="inline-block rounded-md bg-accent-500 px-6 py-3 text-lg text-white dark:bg-darkAccent-500 dark:text-light-100">
-          {{ t('general.search') }}
+          {{ t('navigation.library') }}
         </router-link>
       </div>
     </div>

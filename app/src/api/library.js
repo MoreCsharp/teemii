@@ -251,6 +251,31 @@ export default {
     return await fetchWithRetry(endpoint, false)
   },
 
+  // ---- 本地库：目录扫描 ----
+  async getScanRoots () {
+    return await fetchWithRetry('/api/v1/library/scan-roots', false)
+  },
+
+  async addScanRoot (path) {
+    return await postWithRetry('/api/v1/library/scan-roots', { path }, 1)
+  },
+
+  async updateScanRoot (id, patch) {
+    return await postWithRetry(`/api/v1/library/scan-roots/${id}`, patch, 1)
+  },
+
+  async deleteScanRoot (id) {
+    return await deleteWithResponse(`/api/v1/library/scan-roots/${id}`)
+  },
+
+  async triggerScan (path = null) {
+    return await postWithRetry('/api/v1/library/scan', path ? { path } : {}, 1)
+  },
+
+  async getScanStatus () {
+    return await fetchWithRetry('/api/v1/library/scan/status', false)
+  },
+
   async getLogs () {
     const endpoint = '/api/v1/log'
     return await fetchWithRetry(endpoint, false)

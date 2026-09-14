@@ -1,6 +1,6 @@
 import { createWebHistory, createRouter } from 'vue-router'
 import Home from '../views/home.vue'
-import Search from '../views/search.vue'
+import Library from '../views/library.vue'
 import Mangas from '../views/mangas.vue'
 import Manga from '../views/manga.vue'
 import Chapter from '../views/chapter.vue'
@@ -21,9 +21,9 @@ const routes = [
     component: Home
   },
   {
-    path: '/search/:q?',
-    name: 'Search',
-    component: Search
+    path: '/library',
+    name: 'Library',
+    component: Library
   },
   {
     path: '/mangas',

@@ -93,3 +93,6 @@ newrelic_agent.log
 sonar-project.properties
 /server/bin/*
 yatta.wiki/*
+
+# 运行时数据（本地库扫描产生的 sqlite/日志等）
+data/

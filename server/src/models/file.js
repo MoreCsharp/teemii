@@ -32,6 +32,26 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         type: DataTypes.STRING
       },
+      // ---- 直读式（本地库）新增 ----
+      // 页不再是磁盘上的独立图片文件，而是"某个压缩包里的某个条目"
+      archivePath: {
+        allowNull: true,
+        type: DataTypes.STRING
+      },
+      entryName: {
+        allowNull: true,
+        type: DataTypes.STRING
+      },
+      mimeType: {
+        allowNull: true,
+        type: DataTypes.STRING
+      },
+      // 归档从磁盘消失时置位：记录保留、界面隐藏
+      isMissing: {
+        allowNull: false,
+        type: DataTypes.BOOLEAN,
+        defaultValue: false
+      },
       fileName: {
         allowNull: false,
         type: DataTypes.STRING

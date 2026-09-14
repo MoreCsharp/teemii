@@ -44,6 +44,16 @@ router.route('/ping').get(
 // tasks
 router.route('/tasks').get(libCtl.getAllTasks)
 
+// 本地库：目录扫描（直读式）
+router.route('/library/scan-roots')
+  .get(libCtl.getScanRoots)
+  .post(libCtl.addScanRoot)
+router.route('/library/scan-roots/:id')
+  .post(libCtl.updateScanRoot)
+  .delete(libCtl.deleteScanRoot)
+router.route('/library/scan').post(libCtl.triggerScan)
+router.route('/library/scan/status').get(libCtl.getScanStatus)
+
 // commands
 router.route('/commands').post(libCtl.postCommand)
 

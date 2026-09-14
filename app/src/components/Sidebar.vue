@@ -166,10 +166,9 @@ export default {
     watchEffect(() => {
       navigation.value = [
         { name: t('navigation.home'), href: '/', primary: true, icon: 'HomeSimple', current: false },
-        { name: t('navigation.search'), href: '/search', primary: true, icon: 'Search', current: false },
+        { name: t('navigation.library'), href: '/library', primary: true, icon: 'Folder', current: false },
         { name: t('navigation.collection'), href: '/mangas', primary: true, icon: 'BookStack', current: false },
         { name: t('navigation.activity'), href: '/activity', primary: true, icon: 'Activity', current: false },
-        { name: t('navigation.sync'), href: '/integration', primary: true, icon: 'CloudSync', current: false },
         { name: t('navigation.settings'), href: '/settings', primary: false, icon: 'Settings', current: false }
       ]
     })

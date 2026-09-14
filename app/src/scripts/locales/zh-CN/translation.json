@@ -8,7 +8,8 @@
     "settings": "设置",
     "backend_loading": "加载中...",
     "backend_running": "后端运行中",
-    "backend_stopped": "后端已停止"
+    "backend_stopped": "后端已停止",
+    "library": "目录"
   },
   "general": {
     "search": "搜索",
@@ -99,7 +100,7 @@
   },
   "empty": {
     "title": "这里有点空荡荡的！",
-    "subtitle": "看起来你的漫画收藏是空的。别担心，我在这里来帮助你。\n只需点击 '搜索漫画' 按钮开始。 \uD83D\uDCDA✨。",
+    "subtitle": "看起来你的漫画收藏是空的。别担心，我在这里来帮助你。\n只需点击 '搜索漫画' 按钮开始。 📚✨。",
     "no_chapters": "Teemii 没有找到任何章节！"
   },
   "activity": {
@@ -212,5 +213,34 @@
     "welcome_title": "欢迎回来！",
     "welcome_subtitle": "请登录以继续使用 Teemii。",
     "sign_in": "登录"
+  },
+  "library": {
+    "directories": "扫描目录",
+    "add_directory": "添加要扫描的目录",
+    "path_hint": "Teemii 会递归扫描该目录下的 .cbz / .cbr 压缩包，就地读取，不复制也不解压。",
+    "add": "添加",
+    "added": "已添加目录：{{path}}",
+    "add_failed": "添加目录失败",
+    "removed": "已移除目录：{{path}}",
+    "remove": "移除",
+    "no_directories": "还没有配置目录。在上面添加一个，然后点扫描。",
+    "scan": "扫描",
+    "scan_all": "全部扫描",
+    "scan_started": "扫描已开始，本页会自动刷新。",
+    "scanning": "扫描中…",
+    "auto_scan": "自动扫描",
+    "enabled": "启用",
+    "last_scan": "上次扫描",
+    "never_scanned": "从未扫描",
+    "status_ready": "正常",
+    "status_error": "失败",
+    "status_missing": "已消失",
+    "imported": "新增",
+    "skipped": "跳过",
+    "failed": "失败",
+    "archives": "归档状态",
+    "archive_path": "压缩包",
+    "archive_status": "状态",
+    "archive_pages": "页数"
   }
 }
