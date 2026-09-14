@@ -221,11 +221,6 @@ const postWithRetry = async (url, payload, retries = 3, backoff = 300) => {
   }
 }
 export default {
-  async publishCommand (data, immediate = 0) {
-    const endpoint = `/api/v1/commands?immediate=${immediate}`
-    return await postWithRetry(endpoint, data, 1)
-  },
-
   async publishReadStatus (pageId, pageNumber, payload) {
     const endpoint = `/api/v1/reading/${pageId}/${pageNumber}`
     return await postWithRetry(endpoint, payload, 1)
@@ -284,11 +279,6 @@ export default {
   async getLogsDownload () {
     const endpoint = '/api/v1/log/download'
     return await fetchWithRetry(endpoint, false)
-  },
-
-  async getAutocomplete (term) {
-    const endpoint = `/api/v1/autocomplete?q=${term}`
-    return await fetchWithRetry(endpoint, false, 1)
   },
 
   async postUserPreferenceValue (key, value, isSecret = false) {
@@ -352,11 +342,6 @@ export default {
     return await fetchWithRetry(endpoint, false)
   },
 
-  async getCharactersManga (mangaId) {
-    const endpoint = `/api/v1/mangas/${mangaId}/characters`
-    return await fetchWithRetry(endpoint, true)
-  },
-
   async getChapterManga (mangaId) {
     const endpoint = `/api/v1/mangas/${mangaId}/chapters`
     return await fetchWithRetry(endpoint, true)
@@ -365,31 +350,6 @@ export default {
   async getChapterPages (chapterId) {
     const endpoint = `/api/v1/chapters/${chapterId}/pages`
     return await fetchWithRetry(endpoint, false)
-  },
-
-  async getGrabChapter (chapterId, sourceId) {
-    const endpoint = `/api/v1/chapters/${chapterId}/grab?source=${sourceId}`
-    return await fetchWithRetry(endpoint, false)
-  },
-
-  async getPersonalSuggestions () {
-    const endpoint = '/api/v1/mangas/suggestions'
-    return await fetchWithRetry(endpoint, true)
-  },
-
-  async getRecommendations (mode, limit = 10) {
-    const endpoint = `/api/v1/mangas/recommendations/${mode}?limit=${limit}`
-    return await fetchWithRetry(endpoint, true)
-  },
-
-  async getTrending (mode, limit = 10) {
-    const endpoint = `/api/v1/mangas/trending/${mode}?limit=${limit}`
-    return await fetchWithRetry(endpoint, true)
-  },
-
-  async searchMangas (term, force, limit = 10, page = 0) {
-    const endpoint = `/api/v1/mangas/lookup?term=${term}&force=${force}&limit=${limit}&page=${page}`
-    return await fetchWithRetry(endpoint, true)
   },
 
   async deleteManga (mangaId) {
@@ -427,11 +387,6 @@ export default {
     return await fetchWithRetry(endpoint, false)
   },
 
-  async getAISuggests (title, isAdult = false, payload = {}) {
-    const endpoint = `/api/v1/mangas/aisuggests?title=${encodeURIComponent(title)}&isAdult=${isAdult}`
-    return await postWithRetry(endpoint, payload, 1)
-  },
-
   async postManga (id, payload) {
     const endpoint = `/api/v1/mangas/${id}`
     return await postWithRetry(endpoint, payload, 1)
@@ -442,31 +397,9 @@ export default {
     return await postWithRetry(endpoint, payload, 1)
   },
 
-  async uploadCBx (manga, file, progressCallback) {
-    const endpoint = '/api/v1/upload'
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('manga', JSON.stringify(manga))
-
-    const authStore = useAuthStore()
-    const config = {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-        Authorization: `Bearer ${authStore.getJWT}`
-      },
-      onUploadProgress: progressCallback
-    }
-    return await axios.post(endpoint, formData, config)
-  },
-
   async backendRestart () {
     const endpoint = '/api/v2/system/restart'
     return await postWithRetry(endpoint, {}, 1)
-  },
-
-  async uploadGetFileInfo (file) {
-    const endpoint = `/api/v1/upload/parse?file=${file}`
-    return await fetchWithRetry(endpoint, false)
   },
 
   // Auth API
@@ -510,25 +443,7 @@ export default {
     return await axios.post(endpoint, payload, { responseType: 'blob' })
   },
 
-  // scrobblers API
-  async getScrobblers () {
-    const endpoint = '/api/v2/scrobblers'
-    return await fetchWithRetry(endpoint, false)
-  },
+  // scrobblers API,
 
-  async postScrobblerSettings (name, payload) {
-    const endpoint = `/api/v2/scrobblers/${name}`
-    return await postWithRetry(endpoint, payload, 1)
-  },
-
-  async getScrobblersStatistics () {
-    const endpoint = '/api/v2/scrobblers/statistics'
-    return await fetchWithRetry(endpoint, false)
-  },
-
-  // Releases
-  async getReleasesLatest () {
-    const endpoint = '/api/v2/releases/latest'
-    return await fetchWithRetry(endpoint, false)
-  }
+  // Releases}
 }

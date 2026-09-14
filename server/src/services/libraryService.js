@@ -2,7 +2,6 @@ const { orm } = require('../loaders/sequelize.js')
 const { logger } = require('../loaders/logger.js')
 const os = require('./osService.js')
 const { computeMangaProgress } = require('./readingService')
-const { scrobblersManager } = require('./scrobblerService')
 
 function addStatsTo (statArray, items, pagesRead) {
   if (items?.length < 1) return
@@ -124,21 +123,6 @@ module.exports = class libraryService {
     }
   }
 
-  /**
-   * Retrieves all suggestions from the database.
-   * Throws an error if the database query fails to allow the controller layer to handle it.
-   *
-   * @returns {Promise<Array>} The list of suggestions.
-   * @throws Will throw an error if the database query fails.
-   */
-  async getAllSuggestions () {
-    try {
-      return await orm.suggestion.findAll()
-    } catch (e) {
-      logger.error({ err: e }, 'Failed to get all suggestions')
-      throw new Error('Error fetching suggestions')
-    }
-  }
 
   /**
    * Calculates the total file size of all chapters for a specified manga.
@@ -413,7 +397,6 @@ module.exports = class libraryService {
         return false
       }
       await computeMangaProgress(manga, chapter, pageNumber)
-      scrobblersManager.queueSync(manga)
       return true
     } catch (e) {
       logger.error({ err: e }, 'Failed to set read status')

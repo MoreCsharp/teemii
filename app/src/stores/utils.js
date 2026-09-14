@@ -77,25 +77,6 @@ export default {
     }
   },
 
-  async downloadChapter (mangaId, chapterId, sourceId = null) {
-    const job = {
-      for: 'chapterDownloadQueue',
-      options: {
-        maxRetries: 1,
-        retryInterval: 1000 * 5, // 5 seconds
-        timeout: 1000 * 60 * 60 // 1 hour
-      },
-      payload: {
-        id: chapterId,
-        source: sourceId,
-        parentId: mangaId
-      },
-      entityId: chapterId
-    }
-
-    await libraryAPI.publishCommand(job, 0)
-  },
-
   async deleteManga (mangaId) {
     await libraryAPI.deleteManga(mangaId)
   },

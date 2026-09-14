@@ -3,16 +3,10 @@ const { logger } = require('../loaders/logger')
 const os = require('./osService')
 const path = require('path')
 const queueManager = require('../libra/queues/QueueManager')
-const MangaImportWorker = require('../libra/workers/MangaImportWorker')
-const ChapterDownloadWorker = require('../libra/workers/ChapterDownloadWorker')
 const MaintenanceWorker = require('../libra/workers/MaintenanceWorker')
-const LibraryUpdateWorker = require('../libra/workers/LibraryUpdateWorker')
 const ComputeReadingWorker = require('../libra/workers/ComputeReadingWorker')
-const ComputeSuggesterWorker = require('../libra/workers/ComputeSuggesterWorker')
 const { QueueMode } = require('../libra/queues/Queue')
 const { configManager, BACKUP_DIR, LOGS_DIR, CONFIG_DIR, TEMP_DIR } = require('../loaders/configManager')
-const CBxImportWorker = require('../libra/workers/ComicBookArchiveImportWorker')
-const ScrobblersWorker = require('../libra/workers/ScrobblersWorker')
 const libraryScan = require('./libraryScanService')
 const { CronJob } = require('cron')
 
@@ -39,17 +33,6 @@ function startLocalScanScheduler () {
 
 async function createDefaultJobs () {
   try {
-    const computeSuggesterJob = {
-      for: 'computeSuggesterQueue',
-      options: {
-        maxRetries: 1,
-        retryInterval: 1000 * 5, // 5 seconds
-        timeout: 1000 * 60 * 30 // 30 minutes
-      },
-      payload: {},
-      entityId: null
-    }
-
     const computeReadJob = {
       for: 'computeReadingQueue',
       options: {
@@ -73,7 +56,6 @@ async function createDefaultJobs () {
     }
 
     const libUpdateJob = {
-      for: 'libraryUpdateQueue',
       options: {
         maxRetries: 1,
         retryInterval: 1000 * 60, // 1 minute
@@ -84,7 +66,6 @@ async function createDefaultJobs () {
     }
 
     const scrobblerJob = {
-      for: 'scrobblersQueue',
       options: {
         maxRetries: 1,
         retryInterval: 10 * 1000 * 60, // 10 minutes
@@ -95,27 +76,13 @@ async function createDefaultJobs () {
     }
 
     // workers
-    const importWorker = new MangaImportWorker('MangaImportWorker')
-    const downloadWorker = new ChapterDownloadWorker('ChapterDownloadWorker')
     const maintenanceWorker = new MaintenanceWorker('MaintenanceWorker')
-    const libUpdateWorker = new LibraryUpdateWorker('LibraryUpdateWorker')
     const computeReadingWorker = new ComputeReadingWorker('ComputeReadingWorker')
-    const computeSuggesterWorker = new ComputeSuggesterWorker('ComputeSuggesterWorker')
-    const importCBXWorker = new CBxImportWorker('CBxImportWorker')
-    const scrobblersWorker = new ScrobblersWorker('ScrobblerWorker')
 
     // queues
-    await queueManager.setupQueueWithScheduler('mangaImportQueue', importWorker, 'mangaImportScheduler', '*/10 * * * * *')
-    await queueManager.setupQueueWithScheduler('chapterDownloadQueue', downloadWorker, 'chapterDownloadScheduler', '*/60 * * * * *')
-    await queueManager.setupQueueWithScheduler('cbxImportQueue', importCBXWorker, 'importCBXScheduler', '*/11 * * * * *')
     await queueManager.setupQueueWithSchedulerWithJob('maintenanceQueue', maintenanceWorker, 'maintenanceScheduler', '*/11 * * * *', maintenanceJob)
-    await queueManager.setupQueueWithSchedulerWithJob('libraryUpdateQueue', libUpdateWorker, 'libraryUpdateScheduler', '0 * * * *', libUpdateJob, QueueMode.CALLED, true)
     await queueManager.setupQueueWithSchedulerWithJob('computeReadingQueue', computeReadingWorker, 'computeReadingScheduler', '*/9 * * * *', computeReadJob)
-    await queueManager.setupQueueWithSchedulerWithJob('computeSuggesterQueue', computeSuggesterWorker, 'computeSuggesterScheduler', '0 1 * * *', computeSuggesterJob, QueueMode.IMMEDIATE, true)
-    await queueManager.setupQueueWithSchedulerWithJob('scrobblersQueue', scrobblersWorker, 'scrobblersScheduler', '10 * * * *', scrobblerJob)
 
-    // await queueManager.runImmediateJob('computeSuggesterQueue', computeSuggesterJob)
-    // await queueManager.injectJobs('cbxImportQueue', [testImportCBZ])
     await queueManager.runImmediateJob('maintenanceQueue', maintenanceJob)
 
     // 本地库：目录扫描定时任务（手动触发走 /api/v1/library/scan）

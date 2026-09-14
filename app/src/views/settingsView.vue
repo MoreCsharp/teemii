@@ -697,13 +697,6 @@ async function fetchSettings () {
   }
 }
 
-async function fetchLatestRelease () {
-  const response = await libraryAPI.getReleasesLatest()
-
-  if (response.success) {
-    latestRelease.value = response.body
-  }
-}
 
 async function fetchLogs () {
   const response = await libraryAPI.getLogs()
@@ -748,7 +741,6 @@ const executeJob = async (scheduler) => {
     entityId: null
   }
 
-  const response = await libraryAPI.publishCommand(job, 1)
 
   if (response.success) {
     notificationsStore.showNotification({
@@ -774,7 +766,6 @@ onMounted(() => {
   // refresh every 5 seconds
   fetchSettings()
   fetchLogs()
-  fetchLatestRelease()
   setInterval(() => {
     fetchSettings()
   }, 5000)

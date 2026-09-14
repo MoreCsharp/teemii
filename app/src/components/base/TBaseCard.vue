@@ -35,11 +35,6 @@
         </div>
       </div>
       <div class="relative -top-8 z-10 mx-auto ml-2 ">
-        <div class="flex flex-wrap items-baseline justify-start gap-2">
-          <TBaseActionIcon :icon="heroIcons['FolderArrowDownIcon']" tooltip="Automatic Search" @click="handleClick(1)"/>
-          <TBaseActionIcon :icon="heroIcons['DocumentMagnifyingGlassIcon']" tooltip="Manual Search"
-                           @click="handleClick(2)"/>
-        </div>
 
       </div>
     </div>

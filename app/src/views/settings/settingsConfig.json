@@ -79,63 +79,6 @@
           "type": ""
         }
       ]
-    },
-    {
-      "id": "agentOptions",
-      "title": "settings.agents_options",
-      "desc": "settings.agents_options_desc",
-      "help": "",
-      "preferencesRoot": "agentOptions",
-      "items": [
-        {
-          "name": "excludeGenres",
-          "label": "integration.excluded_genres",
-          "preference": "excludeGenres",
-          "component": "BaseMultiselect",
-          "mode": "tags",
-          "type": "text",
-          "options": "itemGenres"
-        },
-        {
-          "name": "languages",
-          "label": "settings.agents_languages",
-          "preference": "languages",
-          "component": "BaseMultiselect",
-          "mode": "tags",
-          "type": "text",
-          "options": "langs",
-          "trackBy": "name",
-          "valueProp": "code",
-          "required": true
-        }
-      ]
-    },
-    {
-      "id": "agentAuth",
-      "title": "settings.agents_authentications",
-      "desc": "settings.agents_authentications_desc",
-      "help": "",
-      "preferencesRoot": "agentAuth",
-      "items": [
-        {
-          "name": "OpenAI",
-          "label": "settings.agents_openai_api_key",
-          "help": "settings.agents_openai_api_key_desc",
-          "preference": "openai_key",
-          "component": "TBaseInput",
-          "type": "password",
-          "secure": true
-        },
-        {
-          "name": "Goodreads",
-          "label": "settings.agents_goodreads_api_key",
-          "help": "settings.agents_goodreads_api_key_desc",
-          "preference": "goodreads_key",
-          "component": "TBaseInput",
-          "type": "password",
-          "secure": true
-        }
-      ]
     }
   ]
 }

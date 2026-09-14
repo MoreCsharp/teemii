@@ -1,6 +1,6 @@
 const express = require('express')
 const router = express.Router()
-const { uploadCtl, libCtl, preferencesCtl, settingsCtl, logCtl } = require('../controllers/index.js')
+const { libCtl, preferencesCtl, settingsCtl, logCtl } = require('../controllers/index.js')
 const {
   getFirstLaunch,
   deployDB,
@@ -9,9 +9,6 @@ const {
   setupFinalize
 } = require('../controllers/setupController.js')
 
-// upload / import
-router.route('/upload').post(uploadCtl.uploadFiles)
-router.route('/upload/parse').get(uploadCtl.parseFilesInfo)
 // setup
 router.route('/setup').get(getFirstLaunch)
 router.route('/setup/deployDB').post(deployDB)
@@ -32,9 +29,6 @@ router.route('/settings/schedulers').get(settingsCtl.getSchedulers)
 router.route('/log').get(logCtl.getLogs)
 router.route('/log/download').get(logCtl.downloadLogs)
 
-// autocomplete
-router.route('/autocomplete').get(libCtl.autoComplete)
-
 // ping
 router.route('/ping').get(
   function (req, res) {
@@ -54,15 +48,11 @@ router.route('/library/scan-roots/:id')
 router.route('/library/scan').post(libCtl.triggerScan)
 router.route('/library/scan/status').get(libCtl.getScanStatus)
 
-// commands
-router.route('/commands').post(libCtl.postCommand)
-
 // chapters
 router.route('/chapters').get(libCtl.getAllChaptersManga)
 router.route('/chapters/:id')
   .get(libCtl.getOneChapter)
   .post(libCtl.updateChapter)
-router.route('/chapters/:id/grab').get(libCtl.getGrabChapter)
 router.route('/chapters/:id/pages').get(libCtl.getChapterPages)
 router.route('/chapters/:id/cover').get(libCtl.getChapterCover)
 router.route('/chapters/:id/next').get(libCtl.getNextChapter)
@@ -77,11 +67,6 @@ router.route('/reading/stats').get(libCtl.getReadingStats)
 router.route('/pages/:id').get(libCtl.getOnePage)
 
 // mangas
-router.route('/mangas/lookup').get(libCtl.mangasLookup)
-router.route('/mangas/trending/:ask').get(libCtl.mangasTrending)
-router.route('/mangas/recommendations').get(libCtl.mangasRecommendations)
-router.route('/mangas/aisuggests').post(libCtl.mangasGetAISuggests)
-router.route('/mangas/suggestions').get(libCtl.mangasGetSuggestions)
 router.route('/mangas').get(libCtl.getAllManga)
 router.route('/mangas/:id')
   .get(libCtl.getOneManga)
@@ -90,7 +75,6 @@ router.route('/mangas/:id')
 router.route('/mangas/:id/cover').get(libCtl.getMangaCover)
 router.route('/mangas/:id/tasks').get(libCtl.getMangaFeed)
 router.route('/mangas/:id/size').get(libCtl.getMangaTotalSize)
-router.route('/mangas/:id/characters').get(libCtl.getMangaCharacters)
 router.route('/mangas/:id/chapters').get(libCtl.getMangaChapters)
 
 module.exports = router

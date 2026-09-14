@@ -1,28 +1,25 @@
 const { logger } = require('./logger.js')
 const ExpressLoader = require('./express.js')
-const { openAISvc } = require('./openai')
-const { agents } = require('../core/agentsManager')
 const { socketIOLoader } = require('./socketio')
 const { configManager } = require('./configManager')
-const { reporter } = require('./sentry')
-const { realm } = require('./realm')
 
+/**
+ * 加载器入口。
+ *
+ * 本地库改造后不再加载任何外部依赖：
+ *  - 移除 agents（外部源站适配器）
+ *  - 移除 realm（上游 MongoDB Atlas 云同步，该服务早已下线）
+ *  - 移除 reporter（Sentry 遥测上报）
+ *  - 移除 openai（原用于 AI 推荐）
+ */
 async function load () {
   try {
-    await openAISvc.loadOpenAI()
-    reporter.init()
-    await realm.init()
-
     logger.info('✓ Config Initialized. Setup completed: ' + configManager.setupCompleted)
 
     const express = new ExpressLoader()
     logger.info({ express: express.App }, '✓ Express Initialized')
 
     socketIOLoader.initialize()
-
-    await agents.initialize()
-    const count = agents.internalAgents.length
-    logger.info(`Loaded ${count} agents`)
   } catch (e) {
     logger.error({ err: e }, 'Principal loader face an issue.')
     throw e

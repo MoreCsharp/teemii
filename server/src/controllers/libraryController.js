@@ -8,7 +8,6 @@ const queueManager = require('../libra/queues/QueueManager')
 const uuidv4 = require('uuid').v4
 const EntityJobService = require('../libra/services/EntityJobService')
 const _ = require('lodash')
-const { searchInIndex } = require('../services/indexerService')
 const { getPagination, getPagingData } = require('../services/common')
 const archive = require('../libra/archive')
 const libraryScan = require('../services/libraryScanService')
@@ -101,22 +100,6 @@ module.exports = class LibraryController {
    * @param {object} req - The request object from the client.
    * @param {object} res - The response object to send back the result.
    */
-  async autoComplete (req, res) {
-    const query = req.query.q
-
-    // Validate the query parameter
-    if (!query || query.trim().length === 0) {
-      return res.status(400).send('Query parameter is required and cannot be empty')
-    }
-
-    try {
-      const results = searchInIndex(query)
-      res.json(results)
-    } catch (e) {
-      logger.error({ e }, 'Error during search:')
-      res.status(500).send('Error processing your request')
-    }
-  }
 
   /**
    * Controller to get the total size of all files for a given manga.
@@ -368,20 +351,6 @@ module.exports = class LibraryController {
    * @param {Object} req - The request object.
    * @param {Object} res - The response object.
    */
-  async getMangaCharacters (req, res) {
-    try {
-      const id = req.params.id
-      const characters = await services.agents.getMangaCharacters(id)
-      if (characters?.length > 0) {
-        res.status(200).json(characters)
-      } else {
-        res.status(404).send('characters not found')
-      }
-    } catch (e) {
-      logger.error({ err: e }, 'getMangaCharacters failed.')
-      res.status(500).send('An exception occurred.')
-    }
-  }
 
   /**
    * Controller to handle the request to retrieve a feed of tasks for a specific manga.
@@ -493,32 +462,16 @@ module.exports = class LibraryController {
    * @param {Object} req - The request object.
    * @param {Object} res - The response object.
    */
-  async getGrabChapter (req, res) {
-    const options = req.query.source
-    const chapterId = req.params.id
-
-    try {
-      const result = await services.library.updateChapterStateAndSource(chapterId, options)
-      if (result.length === 0) {
-        return res.status(404).json({ message: 'Chapter not found' })
-      }
-      res.status(200).json(result)
-    } catch (err) {
-      // Handle different kinds of errors appropriately.
-      if (err.message.includes('not found')) {
-        res.status(404).send({ success: false, message: err.message })
-      } else {
-        res.status(500).send({ success: false, message: 'Internal Server Error' })
-      }
-    }
-  };
 
   /**
-   * Retrieves the cover for a chapter by its ID.
-   * If the chapter cover is found, it serves the image; if not, it serves a placeholder image.
+   * Retrieves all chapters for a specific manga.
    *
-   * @param {Object} req - The HTTP request object.
-   * @param {Object} res - The HTTP response object for sending the response.
+   * This method handles an incoming HTTP request to retrieve all chapters associated with a given manga ID.
+   * It queries the database through the service layer to get the relevant chapters and sends them back to the client.
+   * If no chapters are found or an error occurs, it logs the error and returns an appropriate HTTP status code.
+   *
+   * @param {Object} req - The HTTP request object, expected to have a mangaId as a URL parameter.
+   * @param {Object} res - The HTTP response object used to send back the data or an error message.
    */
   async getChapterCover (req, res) {
     const chapterId = req.params.id
@@ -671,38 +624,6 @@ module.exports = class LibraryController {
    * @param {Object} req - The express request object, which includes parameters and body data.
    * @param {Object} res - The express response object used for sending back the HTTP response.
    */
-  async postCommand (req, res) {
-    try {
-      const data = req.body
-      const immediate = req.query.immediate
-      const options = data.options
-
-      validateJobData(data)
-
-      const job = new Job(uuidv4(), data, options?.maxRetries || 3, options?.retryInterval || 5000,
-        options?.timeout || 60 * 1000)
-      await job.initialize()
-      const queue = queueManager.getQueue(data.for)
-      await queue.addJob(job)
-      if (Number(immediate) === 1) {
-        await queue.runImmediate(job)
-      }
-
-      return res.status(201).json({
-        message: 'Job created successfully',
-        taskId: job.id
-      })
-    } catch
-    (err) {
-      // Log the error internally.
-      logger.error({ err }, 'Failed to create a task in postCommand')
-
-      // If an error is thrown, it means something went wrong server-side, hence the 500 status code.
-      return res.status(500).json({
-        message: 'Internal server error while creating task'
-      })
-    }
-  }
 
   /**
    * Returns all mangas in your collection
@@ -755,7 +676,6 @@ module.exports = class LibraryController {
       }
 
       // build sources list
-      manga.dataValues.sources = await services.agents.getSourceURLs(manga.dataValues)
       // add a lastRead field to the manga; from stats table
       if (manga.readProgress > 0) {
         manga.dataValues.readStatus = await services.library.getMangaReadStatus(manga.slug)
@@ -803,23 +723,6 @@ module.exports = class LibraryController {
    * @param {Object} res - The HTTP response object.
    * @returns A response with the trending mangas or an appropriate HTTP error.
    */
-  async mangasRecommendations (req, res) {
-    try {
-      // Retrieve trending mangas from the agent service.
-      const mangas = await services.agents.getRecommendationsMangas('all', 10)
-
-      // Check if mangas were found and respond accordingly.
-      if (mangas.length > 0) {
-        return res.status(200).json(mangas)
-      } else {
-        logger.info('No recommendations mangas found')
-        return res.status(404).send('Not found')
-      }
-    } catch (err) {
-      logger.error('Error fetching trending mangas', err)
-      return res.status(500).send('Internal Server Error')
-    }
-  }
 
   /**
    * Controller for getting trending mangas.
@@ -830,25 +733,6 @@ module.exports = class LibraryController {
    * @param {Object} res - The HTTP response object.
    * @returns A response with the trending mangas or an appropriate HTTP error.
    */
-  async mangasTrending (req, res) {
-    const mode = req.params.ask
-    const limit = parseInt(req.query.limit, 10) || 10
-    try {
-      // Retrieve trending mangas from the agent service.
-      const mangas = await services.agents.getTrendingMangas(mode, limit)
-
-      // Check if mangas were found and respond accordingly.
-      if (mangas.length > 0) {
-        return res.status(200).json(mangas)
-      } else {
-        logger.info(`No trending mangas found for mode: ${mode}`)
-        return res.status(404).send('Not found')
-      }
-    } catch (err) {
-      logger.error(`Error fetching trending mangas for mode: ${mode}`, err)
-      return res.status(500).send('Internal Server Error')
-    }
-  }
 
   /**
    * Endpoint to get all manga suggestions.
@@ -857,15 +741,6 @@ module.exports = class LibraryController {
    * @param {Object} req - The request object.
    * @param {Object} res - The response object.
    */
-  async mangasGetSuggestions (req, res) {
-    try {
-      const result = await services.library.getAllSuggestions()
-      res.status(200).json(result)
-    } catch (err) {
-      logger.error({ err }, 'Error retrieving manga suggestions')
-      res.status(500).json({ message: 'Unable to retrieve manga suggestions at this time.' })
-    }
-  }
 
   /**
    * Endpoint to get AI-generated manga suggestions.
@@ -873,24 +748,6 @@ module.exports = class LibraryController {
    * @param {Object} req - The express request object.
    * @param {Object} res - The express response object.
    */
-  async mangasGetAISuggests (req, res) {
-    try {
-      const body = req.body
-      const title = req.query.title
-      const isAdult = req.query.isAdult === 'true'
-
-      const suggestions = await services.agents.getSuggestions(title, isAdult, body)
-
-      if (suggestions) {
-        res.status(200).send(suggestions)
-      } else {
-        res.status(404).json({ message: 'No suggestions found for the given title.' })
-      }
-    } catch (err) {
-      logger.error({ err }, 'Error fetching manga suggestions.')
-      res.status(500).json({ message: 'Internal server error while fetching suggestions.' })
-    }
-  }
 
   /**
    * Looks up mangas based on a given search term, applying user preferences and filters.
@@ -898,17 +755,6 @@ module.exports = class LibraryController {
    * @param {Object} req - Express.js request object containing the query parameters.
    * @param {Object} res - Express.js response object used to send the response.
    */
-  async mangasLookup (req, res) {
-    const term = req.query.term
-    const forceSearch = req.query.force === 'true'
-    try {
-      const searchResults = await services.agents.searchMangasByTerm(term, forceSearch)
-      return res.status(200).send(searchResults)
-    } catch (err) {
-      logger.error({ err }, 'mangasLookup failed.')
-      res.status(500).send('An exception occurred.')
-    }
-  }
 
   // ------------------------------------------------------------------
   // 本地库：目录扫描（直读式）

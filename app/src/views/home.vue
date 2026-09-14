@@ -25,7 +25,6 @@
               leave-from="translate-x-0"
               leave-to="translate-x-full"
           >
-            <AddManga :media="selected"/>
           </TransitionChild>
         </div>
       </div>
@@ -170,20 +169,6 @@
 
     </section>
 
-    <div v-if="personalRecommendations?.length > 0" class="mt-8 rounded-xl p-8">
-      <h3 class="mb-4 self-start text-lg font-bold text-main-900">{{ t('home.user_recommendations') }}</h3>
-      <section class="pb-4">
-        <TBaseCarousel uID="mbps" :slides="personalRecommendations" :contentLoading="suggestions.loading"/>
-      </section>
-    </div>
-
-    <div v-if="(topMangasRecommendations?.length>0)" class="mt-8 rounded-xl p-8">
-      <h3 class="mb-4 self-start text-lg font-bold text-main-900">{{ t('home.top_mangas') }}</h3>
-      <section class="px-8 pb-4">
-        <TBaseCarousel uID="mbs" :slides="topMangasRecommendations" :contentLoading="topMangas.loading"/>
-      </section>
-    </div>
-
   </div>
 </template>
 
@@ -200,7 +185,6 @@ import {
   DialogOverlay,
   DialogTitle
 } from '@headlessui/vue'
-import AddManga from '../components/addone.vue'
 import { useMangaStore } from '@/stores/mangasStore'
 import { useChapterStore } from '@/stores/chaptersStore'
 import { useStatStore } from '@/stores/statsStore'
@@ -213,7 +197,6 @@ export default {
   name: 'Home',
   components: {
     TBaseSlider,
-    AddManga,
     CChart,
     heroIcons,
     TransitionChild,
@@ -252,7 +235,6 @@ export default {
 
     const selected = reactive({ open: false, data: null })
     // computed
-    const aiSuggests = reactive({})
 
     const randMangas = computed(() => {
       return randomManga.value.map((m) => {
@@ -265,37 +247,6 @@ export default {
         }
       })
     })
-
-    const personalRecommendations = computed(() => {
-      return suggestions.value.data.map((m) => {
-        return {
-          id: m.id,
-          to: storeHelpers.getMangaSearchRouterTo(m),
-          title: m.title,
-          image: m.cover,
-          tags: m.genre,
-          score: m.score,
-          state: 2,
-          variant: 'primary'
-        }
-      })
-    })
-
-    const topMangasRecommendations = computed(() => {
-      return topMangas.value.data.map((m) => {
-        return {
-          id: m.id,
-          to: storeHelpers.getMangaSearchRouterTo(m),
-          title: m.title,
-          image: m.cover,
-          progress: m.readProgress,
-          tags: m.genre,
-          state: 2,
-          variant: 'primary'
-        }
-      })
-    }
-    )
 
     const lastPubChapters = computed(() => {
       return chapters.value
@@ -356,22 +307,6 @@ export default {
       }
     }
 
-    async function fetchPersonalSuggestions () {
-      const response = await libraryAPI.getPersonalSuggestions()
-      if (response.success) {
-        suggestions.value.data = Object.freeze(response.body)
-        suggestions.value.loading = false
-      }
-    }
-
-    async function fetchTopMangas () {
-      const response = await libraryAPI.getRecommendations(2, 20)
-      if (response.success) {
-        topMangas.value.data = Object.freeze(response.body)
-        topMangas.value.loading = false
-      }
-    }
-
     onMounted(() => {
       document.title = 'Home - Teemii'
       pageTitle.value = 'Home'
@@ -380,8 +315,6 @@ export default {
       })
       statsStore.fetchStats()
       chaptersStore.fetchChapters()
-      fetchPersonalSuggestions()
-      fetchTopMangas()
     })
 
     // expose
@@ -396,16 +329,13 @@ export default {
       storeIsLoading,
       lastAddedMangas,
       lastMangasRead,
-      topMangasRecommendations,
       topReadMangas,
       mangaCount,
       lastPubChapters,
       stats,
       // end pinia
-      personalRecommendations,
       showAddmanga,
       selected,
-      aiSuggests,
       opts,
       heroIcons,
       chapterCount,

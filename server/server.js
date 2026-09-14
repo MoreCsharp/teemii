@@ -1,15 +1,12 @@
 require('dotenv').config()
 const loaders = require('./src/loaders/index.js')
-const { agents } = require('./src/core/agentsManager')
 const fs = require('fs')
 const path = require('path')
 const { configManager } = require('./src/loaders/configManager.js')
 const { startDatabase, createDefaultJobs } = require('./src/services/setupService')
-const { buildIndexFromCSV } = require('./src/services/indexerService')
 const { logger } = require('./src/loaders/logger')
 const { backup } = require('./src/services/backupService')
 const { LOGS_DIR } = require('./src/loaders/configManager')
-const { scrobblersManager } = require('./src/services/scrobblerService')
 
 async function startServer () {
   try {
@@ -31,11 +28,6 @@ async function startServer () {
     } else {
       await createDefaultJobs()
     }
-
-    buildIndexFromCSV('./index/manga.csv')
-    await agents.setCacheMode(true)
-    await agents.agentsLogin()
-    await scrobblersManager.registerScrobblers()
 
     logger.log('-----------------------------------')
     logger.log(`${name} v${version} (c) ${author}`)

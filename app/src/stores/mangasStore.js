@@ -328,28 +328,6 @@ export const useMangaStore = defineStore('manga', {
         this.isLoading = false
       }
     },
-    async fetchSuggestions (manga, explicit = false) {
-      const delta = Date.now() - this.updatedAt
-      if (this.suggestions.length > 0 && delta < TTL) {
-        return
-      }
-      this.isLoading = true
-      try {
-        const sources = manga.value.externalIds
-        const res = await libraryAPI.getAISuggests(manga.value.canonicalTitle, explicit, sources)
-        if (res.success) {
-          this.updatedAt = Date.now()
-          Object.freeze(res.body)
-          this.suggestions = res.body
-        } else {
-          logger.warn('API call succeeded but returned failure: ', res)
-        }
-      } catch (e) {
-        logger.error('API call failed: ', e)
-      } finally {
-        this.isLoading = false
-      }
-    },
     async fetchDiskSize (mangaId) {
       this.isLoading = true
       try {
@@ -388,26 +366,5 @@ export const useMangaStore = defineStore('manga', {
         this.isLoading = false
       }
     },
-    async fetchCharacters (mangaId) {
-      const delta = Date.now() - this.updatedAt
-      if (this.characters.length > 0 && delta < TTL) {
-        return
-      }
-      this.isLoading = true
-      try {
-        const res = await libraryAPI.getCharactersManga(mangaId)
-        if (res.success) {
-          Object.freeze(res.body)
-          this.updatedAt = Date.now()
-          this.characters = res.body
-        } else {
-          logger.warn('API call succeeded but returned failure: ', res)
-        }
-      } catch (e) {
-        logger.error('API call failed: ', e)
-      } finally {
-        this.isLoading = false
-      }
-    }
   }
 })

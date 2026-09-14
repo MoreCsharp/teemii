@@ -118,17 +118,7 @@
             </div>
 
             <div v-if="isLoaded" class="my-4 mr-4 sm:col-span-1">
-              <div class="flex w-full gap-x-1 align-middle">
-                <p class="text-sm font-medium text-light-800 dark:text-light-500">{{ t('manga.sources') }}</p>
-                <div class="flex gap-x-2 rounded-md">
-                  <button v-for="(source, index) in manga.sources" :key="index" type="button" :data-tip="source.name"
-                          class="tooltip tooltip-top relative h-6 w-6 cursor-pointer rounded-full grayscale hover:grayscale-0">
-                    <a :href="source.url" target="_blank">
-                      <img :src="source.favicon" class="mx-auto h-4 w-4" :alt="source.name" @error="imgPlaceholder">
-                    </a>
-                  </button>
-                </div>
-              </div>
+              
             </div>
 
             <div class="py-4">
@@ -301,7 +291,6 @@
                       :loading="Number(chapter.job?.progress?.value)"
                       :progression="chapter.readProgress"
                       :iconContentLoading="chapter.state === 1 ? 'DocumentSearchIcon' : 'DownloadIcon'"
-                      :actions="[null, () => userDownloadChapter(chapter, null), () => showChapterModal(chapter)]"
                       :score="chapter.userRating"
                       :state="chapter.state"
                       :error="chapter.job?.error?.message"
@@ -333,11 +322,6 @@
               </div>
             </TBaseTab>
 
-            <TBaseTab :title="t('manga.recommendations')" icon="LightBulbIcon" :index=2>
-              <section class="px-1 pb-4 sm:px-4">
-                <TBaseCarousel uID="mbs" :slides="suggestions" :contentLoading="storeIsLoading"/>
-              </section>
-            </TBaseTab>
           </TBaseTabGroup>
         </div>
 
@@ -345,7 +329,7 @@
 
       </div>
       <template>
-        <TBaseModal :show="modalActive" size="lg">
+        <TBaseModal :show="false" size="lg">
           <template #header>
             <div class="flex w-full overflow-y-auto whitespace-nowrap">
               <div class="flex flex-wrap items-center justify-between sm:flex-nowrap">
@@ -458,7 +442,6 @@ import { onMounted, ref, reactive, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import router from '../router'
 import { TransitionChild, TransitionRoot, Dialog, DialogOverlay, DialogTitle } from '@headlessui/vue'
-import AddManga from '../components/addone.vue'
 import TBaseModal from '../components/base/TBaseModal.vue'
 import Ambient from '../scripts/ambient.min.js'
 import helpers from '@/utils/helpers'
@@ -479,7 +462,6 @@ export default {
     TBaseMenuItem,
     TBaseButton,
     heroIcons,
-    AddManga,
     TransitionChild,
     TransitionRoot,
     Dialog,
@@ -530,7 +512,6 @@ export default {
       if (data.index === 1) {
         mangasStore.fetchCharacters(mangaId)
       } else if (data.index === 2) {
-        mangasStore.fetchSuggestions(manga, true)
       }
     }
 

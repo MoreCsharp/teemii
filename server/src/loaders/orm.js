@@ -45,7 +45,6 @@ async function ormConnect (path) {
     orm.file = require('../models/file')(orm.sequelize, orm.Sequelize)
     orm.stats = require('../models/stats')(orm.sequelize, orm.Sequelize)
     orm.storage = require('../models/storage')(orm.sequelize, orm.Sequelize)
-    orm.suggestion = require('../models/suggestion')(orm.sequelize, orm.Sequelize)
     orm.job = require('../models/job')(orm.sequelize, orm.Sequelize)
     orm.entityJob = require('../models/entityJob')(orm.sequelize, orm.Sequelize)
     // 本地库（直读式）新增
