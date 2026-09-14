@@ -30,21 +30,25 @@
       </div>
 
       <!-- 新增目录 -->
-      <div class="mb-8 flex flex-wrap items-end gap-3">
-        <div class="min-w-72 flex-1">
-          <TBaseInputGroup :label="t('library.add_directory')" :tooltip="t('library.path_hint_short')">
-            <TBaseInput v-model="newPath"
-                        placeholder="/volume1/manga"
-                        @keyup.enter="addRoot"/>
-          </TBaseInputGroup>
-          <!-- 长文案放这里常显：daisyUI tooltip 宽度上限 20rem，长文本折行会溢出背景框 -->
-          <p class="mt-1 text-xs leading-relaxed text-main-400 dark:text-light-600">
-            {{ t('library.path_hint') }}
-          </p>
+      <div class="mb-8">
+        <!-- items-end 让按钮与输入框底对齐；说明文字必须放在这个 flex 行之外，
+             否则左列被撑高，按钮会跟着对齐到文字底部，导致按钮和输入框错位 -->
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="min-w-72 flex-1">
+            <TBaseInputGroup :label="t('library.add_directory')" :tooltip="t('library.path_hint_short')">
+              <TBaseInput v-model="newPath"
+                          placeholder="/volume1/manga"
+                          @keyup.enter="addRoot"/>
+            </TBaseInputGroup>
+          </div>
+          <TBaseButton variant="primary" :disabled="!newPath || working" @click="addRoot">
+            {{ t('library.add') }}
+          </TBaseButton>
         </div>
-        <TBaseButton variant="primary" :disabled="!newPath || working" @click="addRoot">
-          {{ t('library.add') }}
-        </TBaseButton>
+        <!-- 长文案常显：daisyUI tooltip 宽度上限 20rem，长文本折行会溢出背景框 -->
+        <p class="mt-2 text-xs leading-relaxed text-main-400 dark:text-light-600">
+          {{ t('library.path_hint') }}
+        </p>
       </div>
 
       <!-- 目录列表 -->
