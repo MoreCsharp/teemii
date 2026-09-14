@@ -24,7 +24,6 @@ export const useMangaStore = defineStore('manga', {
     // current context as seen by the user
     manga: null,
     lastManga: null,
-    characters: [],
     diskSize: 0,
     suggestions: [],
     chapters: [],
@@ -147,9 +146,6 @@ export const useMangaStore = defineStore('manga', {
     },
     getManga: (state) => {
       return state.manga
-    },
-    getCharacters: (state) => {
-      return state.characters
     },
     getDiskSize: (state) => {
       return state.diskSize

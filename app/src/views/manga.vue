@@ -251,7 +251,7 @@
       <div class="mx-auto">
         <!-- Tabs -->
         <div class="scrollbar-custom w-full overflow-x-auto rounded-xl bg-white p-8 dark:bg-darkMain-700">
-          <TBaseTabGroup class="min-h-[300px]" vAlign="center" @change="onTabChange">
+          <TBaseTabGroup class="min-h-[300px]" vAlign="center">
             <TBaseTab :title="t('manga.chapters')" icon="BookOpenIcon" :index=0 :count="pagination.totalItems">
               <div v-if="chaptersCount < 1">
                 <div class="container mx-auto">
@@ -302,23 +302,6 @@
                 <TBasePagination v-if="pagination" anchor="#chapters" :pagination="pagination"
                                  @pageChange="pageChange"></TBasePagination>
                 <!--  end of pagination -->
-              </div>
-            </TBaseTab>
-            <TBaseTab :title="t('manga.characters')" icon="UserGroupIcon" :index=1>
-              <div v-show="storeIsLoading" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                <TBaseProfilCard v-for="index in 10" :key="index" :contentLoading="true">
-                </TBaseProfilCard>
-              </div>
-
-              <div v-show="!storeIsLoading" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                <TBaseProfilCard v-for="character in characters" :key="character.id"
-                                 :name="character.name?.userPreferred"
-                                 :title="character.name.alt[0]"
-                                 :image="character.image"
-                                 :role="character.role"
-                                 :desc="character.desc"
-                >
-                </TBaseProfilCard>
               </div>
             </TBaseTab>
 
@@ -487,7 +470,6 @@ export default {
     const notificationsStore = useNotificationStore()
     const storeIsLoading = computed(() => mangasStore.getIsLoading)
     const manga = computed(() => mangasStore.getManga)
-    const characters = computed(() => mangasStore.getCharacters)
     const diskSize = computed(() => mangasStore.getDiskSize)
     const suggestions = computed(() => mangasStore.getSuggestions)
     const mangaChapters = computed(() => mangasStore.getMangaChapters)
@@ -510,7 +492,6 @@ export default {
 
     function onTabChange (data) {
       if (data.index === 1) {
-        mangasStore.fetchCharacters(mangaId)
       } else if (data.index === 2) {
       }
     }
@@ -749,7 +730,6 @@ export default {
       switchBookmark,
       switchMonitor,
       manga,
-      characters,
       ownedChapters,
       formatDateTime,
       formatDiskSize,
