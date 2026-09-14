@@ -217,6 +217,7 @@
   "library": {
     "directories": "Directories",
     "add_directory": "Add a directory to scan",
+    "path_hint_short": "Read in place, no copy or extract",
     "path_hint": "Teemii scans this directory recursively for .cbz / .cbr archives. Files are read in place — nothing is copied or extracted.",
     "add": "Add",
     "added": "Added directory: {{path}}",

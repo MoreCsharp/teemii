@@ -32,11 +32,15 @@
       <!-- 新增目录 -->
       <div class="mb-8 flex flex-wrap items-end gap-3">
         <div class="min-w-72 flex-1">
-          <TBaseInputGroup :label="t('library.add_directory')" :tooltip="t('library.path_hint')">
+          <TBaseInputGroup :label="t('library.add_directory')" :tooltip="t('library.path_hint_short')">
             <TBaseInput v-model="newPath"
                         placeholder="/volume1/manga"
                         @keyup.enter="addRoot"/>
           </TBaseInputGroup>
+          <!-- 长文案放这里常显：daisyUI tooltip 宽度上限 20rem，长文本折行会溢出背景框 -->
+          <p class="mt-1 text-xs leading-relaxed text-main-400 dark:text-light-600">
+            {{ t('library.path_hint') }}
+          </p>
         </div>
         <TBaseButton variant="primary" :disabled="!newPath || working" @click="addRoot">
           {{ t('library.add') }}

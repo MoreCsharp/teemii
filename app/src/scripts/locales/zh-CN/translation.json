@@ -217,7 +217,8 @@
   "library": {
     "directories": "扫描目录",
     "add_directory": "添加要扫描的目录",
-    "path_hint": "Teemii 会递归扫描该目录下的 .cbz / .cbr 压缩包，就地读取，不复制也不解压。",
+    "path_hint_short": "就地读取，不复制不解压",
+    "path_hint": "Teemii 会递归扫描该目录下的 .cbz / .cbr 压缩包，就地读取内容，不复制文件也不解压落盘。",
     "add": "添加",
     "added": "已添加目录：{{path}}",
     "add_failed": "添加目录失败",
