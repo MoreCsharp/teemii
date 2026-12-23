@@ -1,47 +1,45 @@
 <template>
   <div class="container mx-auto px-4 pb-16 sm:px-6 lg:px-8">
-    <!-- 顶部标题 + Tab 切换 -->
+    <!-- 顶部标题 + Tab 切换（与下方内容卡片保持完全等宽） -->
     <div
-        class="sticky left-0 top-0 z-20 -mx-4 mb-8 rounded-b-lg border-b border-main-200/80 bg-white/85 px-4 pt-4 backdrop-blur-xl transition-all duration-100 dark:border-darkMain-300/40 dark:bg-darkMain-800/85 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-      <div class="mx-auto max-w-4xl">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h1 class="text-lg font-semibold text-main-900 dark:text-light-100">
-            {{ t('navigation.settings') }}
-          </h1>
-          <!-- 窄屏：下拉选择 -->
-          <div class="sm:hidden">
-            <label for="settings-tabs" class="sr-only">{{ t('general.select_tab') }}</label>
-            <select id="settings-tabs" :value="activeTab"
-                    class="block w-full rounded-md border border-main-300 bg-white px-3 py-2 text-sm text-main-800 focus:border-accent-500 focus:outline-none dark:border-darkMain-600 dark:bg-darkMain-800 dark:text-light-200"
-                    @change="switchTab($event.target.value)">
-              <option v-for="tab in tabs" :key="tab.key" :value="tab.key">{{ t(tab.label) }}</option>
-            </select>
-          </div>
+        class="sticky left-0 top-0 z-20 mb-8 rounded-b-lg border-b border-main-200/80 bg-white/85 px-6 pt-4 backdrop-blur-xl transition-all duration-100 dark:border-darkMain-300/40 dark:bg-darkMain-800/85">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-lg font-semibold text-main-900 dark:text-light-100">
+          {{ t('navigation.settings') }}
+        </h1>
+        <!-- 窄屏：下拉选择 -->
+        <div class="pb-3 sm:hidden">
+          <label for="settings-tabs" class="sr-only">{{ t('general.select_tab') }}</label>
+          <select id="settings-tabs" :value="activeTab"
+                  class="block w-full rounded-md border border-main-300 bg-white px-3 py-2 text-sm text-main-800 focus:border-accent-500 focus:outline-none dark:border-darkMain-600 dark:bg-darkMain-800 dark:text-light-200"
+                  @change="switchTab($event.target.value)">
+            <option v-for="tab in tabs" :key="tab.key" :value="tab.key">{{ t(tab.label) }}</option>
+          </select>
         </div>
-
-        <!-- 宽屏：Tab 条 -->
-        <nav class="mt-2 hidden border-b border-accent-200 dark:border-darkAccent-700 sm:block" aria-label="tabs">
-          <div class="-mb-px flex space-x-8">
-            <button v-for="tab in tabs" :key="tab.key" type="button"
-                    :class="[activeTab === tab.key
-                      ? 'border-accent-500 text-accent-600 dark:border-darkAccent-400 dark:text-darkAccent-400'
-                      : 'border-transparent text-main-500 hover:border-accent-300 hover:text-main-700 dark:text-darkAccent-700 dark:hover:border-darkAccent-400 dark:hover:text-darkAccent-300',
-                    'whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium transition-colors']"
-                    :aria-current="activeTab === tab.key ? 'page' : undefined"
-                    @click="switchTab(tab.key)">
-              {{ t(tab.label) }}
-            </button>
-          </div>
-        </nav>
       </div>
+
+      <!-- 宽屏：Tab 条（复用顶栏底边框，避免双横线） -->
+      <nav class="mt-2 hidden sm:block" aria-label="tabs">
+        <div class="-mb-px flex space-x-8">
+          <button v-for="tab in tabs" :key="tab.key" type="button"
+                  :class="[activeTab === tab.key
+                    ? 'border-accent-500 text-accent-600 dark:border-darkAccent-400 dark:text-darkAccent-400'
+                    : 'border-transparent text-main-500 hover:border-accent-300 hover:text-main-700 dark:text-light-500 dark:hover:border-darkAccent-400 dark:hover:text-darkAccent-300',
+                  'whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium transition-colors']"
+                  :aria-current="activeTab === tab.key ? 'page' : undefined"
+                  @click="switchTab(tab.key)">
+            {{ t(tab.label) }}
+          </button>
+        </div>
+      </nav>
     </div>
 
     <!-- ================= Tab 1：常规设置 ================= -->
-    <div v-if="activeTab === 'general'" class="mx-auto max-w-4xl space-y-6">
+    <div v-if="activeTab === 'general'" class="space-y-6">
 
       <!-- 外观与语言 -->
       <section
-          class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+          class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <h2 class="text-base font-semibold text-main-900 dark:text-light-100">
           {{ t('settings.user_interface') }}
         </h2>
@@ -49,7 +47,7 @@
           {{ t('settings.user_interface_desc') }}
         </p>
 
-        <div class="mt-3 space-y-4">
+        <div class="mt-4 max-w-xl space-y-4">
           <TBaseSwitch v-model="UserInterfaceStore.isDarkTheme" :labelLeft="t('settings.dark_mode')" class="flex"/>
 
           <TBaseInputGroup :label="t('settings.language_interface')">
@@ -66,11 +64,11 @@
 
       <!-- 访问安全（沿用 settingsConfig.json 的 security 段保存逻辑） -->
       <section v-for="section in settingsConfig.sections" :key="section.id"
-               class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+               class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t(section.title) }}</h2>
         <p class="mt-1 text-xs leading-relaxed text-main-500 dark:text-light-500">{{ t(section.desc) }}</p>
 
-        <form class="mt-3 space-y-4" @submit.prevent="savePreferences(section.id)">
+        <form class="mt-4 max-w-xl space-y-4" @submit.prevent="savePreferences(section.id)">
           <div v-for="item in section.items" :key="item.preference">
             <TBaseInputGroup v-if="item.component === 'TBaseInput'" :label="t(item.label)"
                              :tooltip="item.help ? t(item.help) : null">
@@ -96,7 +94,7 @@
 
       <!-- 数据与备份（直接内嵌，不再用弹窗） -->
       <section
-          class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+          class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('settings.backup') }}</h2>
@@ -170,7 +168,7 @@
 
       <!-- 运行信息 -->
       <section
-          class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+          class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('settings.runtime_info') }}</h2>
         <p class="mt-1 text-xs leading-relaxed text-main-500 dark:text-light-500">
           {{ t('settings.runtime_info_desc') }}
@@ -269,9 +267,9 @@
     </div>
 
     <!-- ================= Tab 2：运行日志 ================= -->
-    <div v-if="activeTab === 'logs'" class="mx-auto max-w-4xl space-y-4">
+    <div v-if="activeTab === 'logs'" class="space-y-4">
       <section
-          class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+          class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('general.logs') }}</h2>
