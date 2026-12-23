@@ -15,7 +15,7 @@
                            :class="[item.current
                              ? 'bg-accent-50 text-accent-600 dark:bg-darkAccent-500/15 dark:text-darkAccent-300'
                              : 'text-main-500 hover:bg-main-100 hover:text-main-800 dark:text-light-200 dark:hover:bg-darkMain-500 dark:hover:text-light-50',
-                           'group flex w-16 shrink-0 flex-col items-center gap-1.5 rounded-xl px-2 py-2.5 text-[11px] font-medium leading-none transition-colors']"
+                           'group flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-1 py-2.5 text-[10.5px] font-medium leading-none transition-colors']"
                            :aria-current="item.current ? 'page' : undefined">
                 <component :is="iconoir[item.icon]" v-if="isLoaded"
                            :class="[item.current

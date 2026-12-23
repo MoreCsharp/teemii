@@ -1,10 +1,10 @@
 <template>
-  <div class="flex flex-col min-h-screen">
+  <div class="flex min-h-screen flex-col bg-light-200 dark:bg-darkMain-800">
     <Sidebar/>
     <main class="flex-1 md:pl-20">
       <NotificationRoot/>
       <TBaseDialog/>
-      <div class="bg-light-200 dark:bg-darkMain-800">
+      <div>
         <slot/>
       </div>
     </main>
@@ -71,26 +71,13 @@
       </TBaseModal>
     </template>
 
-    <footer class="sticky bottom-0 z-10 flex justify-between p-4 bg-white/60 dark:bg-darkMain-800/60 backdrop-blur-xl">
-      <div class="mx-auto text-xs text-main-600 dark:text-light-600 shadow-2xl">
-
-        <a class="tracking-tighter hover:text-accent-500" href="https://github.com/dokkaner/teemii">
+    <footer class="mt-auto border-t border-main-200/60 bg-transparent px-4 py-3 md:pl-24 dark:border-darkMain-300/30">
+      <div class="mx-auto flex items-center justify-center gap-2 text-xs text-main-400 dark:text-light-600">
+        <a class="hover:text-accent-500 dark:hover:text-darkAccent-400" href="https://github.com/dokkaner/teemii" target="_blank" rel="noreferrer">
           <font-awesome-icon :icon="['fab', 'github']"/>
-        </a> |
-        <a class="tracking-tighter hover:text-accent-500" href="https://docs.teemii.io/">
-          <font-awesome-icon :icon="['fas', 'life-ring']"/>
-        </a> |
-        made with
-        <font-awesome-icon :icon="['fas', 'paw']" class="text-red-500"/>
-        by
-        <a class="tracking-tighter text-[#406ba7] dark:text-darkAccent-200 hover:text-accent-500"
-           href="https://x.com/TeamDokkaner" target="_blank">DOKKANER</a>
-      </div>
-      <div class="cursor-pointer text-red-600 dark:text-red-500 hover:animate-pulse dark:hover:animate-pulse"
-           @click="toggleModal()">
-        <span class="tracking-tighter">
-          <component :is="iconoir['HeartSolid']" class="h-4 w-4 text-shadow shadow-main-900"/>
-        </span>
+        </a>
+        <span>·</span>
+        <span>Teemii Local</span>
       </div>
     </footer>
   </div>

@@ -1,257 +1,318 @@
 <template>
-  <div class="container mx-auto px-4 pb-16 sm:px-6 lg:px-8">
-    <!-- 顶部标题 + Tab 切换（与下方内容卡片保持完全等宽） -->
-    <div
-        class="sticky left-0 top-0 z-20 mb-8 rounded-b-lg border-b border-main-200/80 bg-white/85 px-6 pt-4 backdrop-blur-xl transition-all duration-100 dark:border-darkMain-300/40 dark:bg-darkMain-800/85">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-lg font-semibold text-main-900 dark:text-light-100">
-          {{ t('navigation.settings') }}
-        </h1>
-        <!-- 窄屏：下拉选择 -->
-        <div class="pb-3 sm:hidden">
-          <label for="settings-tabs" class="sr-only">{{ t('general.select_tab') }}</label>
-          <select id="settings-tabs" :value="activeTab"
-                  class="block w-full rounded-md border border-main-300 bg-white px-3 py-2 text-sm text-main-800 focus:border-accent-500 focus:outline-none dark:border-darkMain-600 dark:bg-darkMain-800 dark:text-light-200"
-                  @change="switchTab($event.target.value)">
-            <option v-for="tab in tabs" :key="tab.key" :value="tab.key">{{ t(tab.label) }}</option>
-          </select>
-        </div>
-      </div>
+  <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+    <!-- 页面标题（直接位于画布上，去掉突兀的悬空顶栏白条） -->
+    <header class="mb-8">
+      <h1 class="text-2xl font-semibold tracking-tight text-main-900 dark:text-light-50">
+        {{ t('navigation.settings') }}
+      </h1>
+      <p class="mt-1.5 text-sm text-main-500 dark:text-light-600">
+        {{ t('settings.page_subtitle') }}
+      </p>
+    </header>
 
-      <!-- 宽屏：Tab 条（复用顶栏底边框，避免双横线） -->
-      <nav class="mt-2 hidden sm:block" aria-label="tabs">
-        <div class="-mb-px flex space-x-8">
-          <button v-for="tab in tabs" :key="tab.key" type="button"
-                  :class="[activeTab === tab.key
-                    ? 'border-accent-500 text-accent-600 dark:border-darkAccent-400 dark:text-darkAccent-400'
-                    : 'border-transparent text-main-500 hover:border-accent-300 hover:text-main-700 dark:text-light-500 dark:hover:border-darkAccent-400 dark:hover:text-darkAccent-300',
-                  'whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium transition-colors']"
-                  :aria-current="activeTab === tab.key ? 'page' : undefined"
-                  @click="switchTab(tab.key)">
-            {{ t(tab.label) }}
+    <!-- 移动端 / 平板：横向分段胶囊导航 -->
+    <nav class="mb-6 flex gap-1.5 overflow-x-auto pb-1 lg:hidden" aria-label="Settings sections">
+      <button v-for="section in navSections" :key="section.key" type="button"
+              :class="[activeTab === section.key
+                ? 'bg-accent-500 text-white shadow-sm dark:bg-darkAccent-500'
+                : 'bg-white text-main-600 ring-1 ring-main-200/80 hover:text-main-900 dark:bg-darkMain-600 dark:text-light-400 dark:ring-darkMain-300/50 dark:hover:text-light-100',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors']"
+              @click="switchTab(section.key)">
+        <component :is="section.icon" class="h-4 w-4 shrink-0"/>
+        <span>{{ t(section.label) }}</span>
+      </button>
+    </nav>
+
+    <!-- 桌面端：经典左导航 + 右专注内容双栏布局 -->
+    <div class="lg:grid lg:grid-cols-[208px_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <!-- 左侧分组导航 -->
+      <aside class="hidden lg:sticky lg:top-6 lg:block">
+        <nav class="space-y-1" aria-label="Settings sections">
+          <button v-for="section in navSections" :key="section.key" type="button"
+                  :class="[activeTab === section.key
+                    ? 'bg-white text-accent-600 shadow-sm ring-1 ring-main-200/80 dark:bg-darkMain-600 dark:text-darkAccent-400 dark:ring-darkMain-300/60'
+                    : 'text-main-600 hover:bg-main-100/80 hover:text-main-900 dark:text-light-400 dark:hover:bg-darkMain-600/50 dark:hover:text-light-100',
+                  'flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors']"
+                  :aria-current="activeTab === section.key ? 'page' : undefined"
+                  @click="switchTab(section.key)">
+            <component :is="section.icon"
+                       :class="[activeTab === section.key
+                         ? 'text-accent-500 dark:text-darkAccent-400'
+                         : 'text-main-400 dark:text-light-600',
+                       'h-4 w-4 shrink-0']"/>
+            <span class="truncate">{{ t(section.label) }}</span>
           </button>
-        </div>
-      </nav>
-    </div>
+        </nav>
+      </aside>
 
-    <!-- ================= Tab 1：常规设置 ================= -->
-    <div v-if="activeTab === 'general'" class="space-y-6">
+      <!-- 右侧内容面板 -->
+      <div class="min-w-0 space-y-6">
+        <!-- ================= 面板 1：常规与安全 ================= -->
+        <template v-if="activeTab === 'general'">
+          <!-- 外观与语言（行式设置卡片：左标题说明，右紧凑控件） -->
+          <section
+              class="overflow-hidden rounded-xl border border-main-200/80 bg-white dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+            <div class="border-b border-main-100 px-6 py-4 dark:border-darkMain-300/40">
+              <h2 class="text-base font-semibold text-main-900 dark:text-light-100">
+                {{ t('settings.appearance_language') }}
+              </h2>
+              <p class="mt-0.5 text-xs text-main-500 dark:text-light-600">
+                {{ t('settings.user_interface_desc') }}
+              </p>
+            </div>
 
-      <!-- 外观与语言 -->
-      <section
-          class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
-        <h2 class="text-base font-semibold text-main-900 dark:text-light-100">
-          {{ t('settings.user_interface') }}
-        </h2>
-        <p class="mt-1 text-xs leading-relaxed text-main-500 dark:text-light-500">
-          {{ t('settings.user_interface_desc') }}
-        </p>
+            <div class="divide-y divide-main-100 dark:divide-darkMain-300/40">
+              <!-- 深色模式 -->
+              <div class="flex items-center justify-between gap-6 px-6 py-4">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-main-800 dark:text-light-100">
+                    {{ t('settings.dark_mode') }}
+                  </p>
+                  <p class="mt-0.5 text-xs text-main-500 dark:text-light-600">
+                    {{ t('settings.dark_mode_desc') }}
+                  </p>
+                </div>
+                <TBaseSwitch v-model="UserInterfaceStore.isDarkTheme" class="shrink-0"/>
+              </div>
 
-        <div class="mt-4 max-w-xl space-y-4">
-          <TBaseSwitch v-model="UserInterfaceStore.isDarkTheme" :labelLeft="t('settings.dark_mode')" class="flex"/>
+              <!-- 界面语言 -->
+              <div class="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                <div class="min-w-0">
+                  <label for="interface-language" class="block text-sm font-medium text-main-800 dark:text-light-100">
+                    {{ t('settings.language_interface') }}
+                  </label>
+                  <p class="mt-0.5 text-xs text-main-500 dark:text-light-600">
+                    {{ t('settings.language_interface_desc') }}
+                  </p>
+                </div>
+                <select id="interface-language" v-model="UserInterfaceStore.userLanguage"
+                        class="h-9 w-full shrink-0 rounded-md border border-main-200 bg-white px-3 text-sm text-main-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-darkMain-300 dark:bg-darkMain-800 dark:text-light-200 sm:w-52"
+                        @change="onLanguageChange">
+                  <option v-for="lang in languageOptions" :key="lang.code" :value="lang.code">
+                    {{ lang.name }} ({{ lang.code }})
+                  </option>
+                </select>
+              </div>
+            </div>
+          </section>
 
-          <TBaseInputGroup :label="t('settings.language_interface')">
-            <select v-model="UserInterfaceStore.userLanguage"
-                    class="block w-full rounded-md border border-main-300 bg-white px-3 py-2 text-sm text-main-800 shadow-sm focus:border-accent-500 focus:outline-none focus:ring-accent-500 dark:border-darkMain-600 dark:bg-darkMain-800 dark:text-light-200"
-                    @change="onLanguageChange">
-              <option v-for="lang in languageOptions" :key="lang.code" :value="lang.code">
-                {{ lang.name }} ({{ lang.code }})
-              </option>
-            </select>
-          </TBaseInputGroup>
-        </div>
-      </section>
+          <!-- 访问安全（双列输入 + 行式开关 + 卡片底栏保存） -->
+          <section v-for="section in settingsConfig.sections" :key="section.id"
+                   class="overflow-hidden rounded-xl border border-main-200/80 bg-white dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+            <div class="border-b border-main-100 px-6 py-4 dark:border-darkMain-300/40">
+              <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t(section.title) }}</h2>
+              <p class="mt-0.5 text-xs text-main-500 dark:text-light-600">{{ t(section.desc) }}</p>
+            </div>
 
-      <!-- 访问安全（沿用 settingsConfig.json 的 security 段保存逻辑） -->
-      <section v-for="section in settingsConfig.sections" :key="section.id"
-               class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
-        <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t(section.title) }}</h2>
-        <p class="mt-1 text-xs leading-relaxed text-main-500 dark:text-light-500">{{ t(section.desc) }}</p>
+            <form @submit.prevent="savePreferences(section.id)">
+              <div class="space-y-5 px-6 py-5">
+                <!-- 输入框项：桌面端 2 列并排，消除右半边空洞 -->
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <template v-for="item in section.items" :key="item.preference">
+                    <TBaseInputGroup v-if="item.component === 'TBaseInput'" :label="t(item.label)"
+                                     :tooltip="item.help ? t(item.help) : null">
+                      <TBaseInput
+                          v-model="bindings[`${section.preferencesRoot}.${item.preference}`]"
+                          :type="item.type"
+                          :name="item.name"/>
+                    </TBaseInputGroup>
+                  </template>
+                </div>
 
-        <form class="mt-4 max-w-xl space-y-4" @submit.prevent="savePreferences(section.id)">
-          <div v-for="item in section.items" :key="item.preference">
-            <TBaseInputGroup v-if="item.component === 'TBaseInput'" :label="t(item.label)"
-                             :tooltip="item.help ? t(item.help) : null">
-              <TBaseInput
-                  v-model="bindings[`${section.preferencesRoot}.${item.preference}`]"
-                  :type="item.type"
-                  :name="item.name"/>
-            </TBaseInputGroup>
+                <!-- 开关项：左右对齐行式 -->
+                <template v-for="item in section.items" :key="`sw-${item.preference}`">
+                  <div v-if="item.component === 'TBaseSwitch'"
+                       class="flex items-center justify-between gap-6 border-t border-main-100 pt-4 dark:border-darkMain-300/40">
+                    <div class="min-w-0">
+                      <p class="text-sm font-medium text-main-800 dark:text-light-100">
+                        {{ t(item.label) }}
+                      </p>
+                      <p v-if="item.help" class="mt-0.5 text-xs text-main-500 dark:text-light-600">
+                        {{ t(item.help) }}
+                      </p>
+                    </div>
+                    <TBaseSwitch v-model="bindings[`${section.preferencesRoot}.${item.preference}`]" class="shrink-0"/>
+                  </div>
+                </template>
+              </div>
 
-            <TBaseSwitch v-else-if="item.component === 'TBaseSwitch'"
-                         v-model="bindings[`${section.preferencesRoot}.${item.preference}`]"
-                         :labelLeft="t(item.label)" class="flex"/>
-          </div>
+              <div
+                  class="flex items-center justify-end border-t border-main-100 bg-main-50/70 px-6 py-3 dark:border-darkMain-300/40 dark:bg-darkMain-700/40">
+                <TBaseButton :rounded="true" size="sm" variant="primary" type="submit"
+                             :disabled="saving" :contentLoading="saving">
+                  {{ t('general.save') }}
+                </TBaseButton>
+              </div>
+            </form>
+          </section>
+        </template>
 
-          <div class="pt-1">
-            <TBaseButton :rounded="true" size="sm" variant="primary" type="submit"
-                         :disabled="saving" :contentLoading="saving">
-              {{ t('general.save') }}
+        <!-- ================= 面板 2：数据与备份 ================= -->
+        <section v-else-if="activeTab === 'backup'"
+                 class="overflow-hidden rounded-xl border border-main-200/80 bg-white dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+          <div
+              class="flex flex-wrap items-center justify-between gap-4 border-b border-main-100 px-6 py-4 dark:border-darkMain-300/40">
+            <div>
+              <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('settings.data_backup') }}</h2>
+              <p class="mt-0.5 text-xs text-main-500 dark:text-light-600">
+                {{ t('settings.data_backup_desc') }}
+              </p>
+            </div>
+            <TBaseButton :rounded="true" size="sm" variant="primary"
+                         :disabled="backups.loading || backupRunning" :contentLoading="backupRunning"
+                         @click="launchBackup">
+              {{ backupRunning ? t('settings.backup_running') : t('settings.backup_now') }}
             </TBaseButton>
           </div>
-        </form>
-      </section>
 
-      <!-- 数据与备份（直接内嵌，不再用弹窗） -->
-      <section
-          class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('settings.backup') }}</h2>
-            <p class="mt-1 text-xs leading-relaxed text-main-500 dark:text-light-500">
-              {{ t('settings.backup_desc') }}
-            </p>
-          </div>
-          <TBaseButton :rounded="true" size="sm" variant="primary"
-                       :disabled="backups.loading || backupRunning" :contentLoading="backupRunning"
-                       @click="launchBackup">
-            {{ backupRunning ? t('settings.backup_running') : t('settings.backup_now') }}
-          </TBaseButton>
-        </div>
-
-        <div class="mt-4">
-          <p v-if="backups.loading" class="text-sm text-main-400 dark:text-light-500">
-            {{ t('general.loading') }}
-          </p>
-          <p v-else-if="!backups.data.length"
-             class="rounded-md border border-dashed border-light-600/40 px-4 py-6 text-center text-sm text-main-400 dark:border-darkMain-600/60 dark:text-light-500">
-            {{ t('settings.no_backups') }}
-          </p>
-          <div v-else class="overflow-x-auto">
-            <table class="w-full table-auto text-left text-sm">
-              <thead
-                  class="border-b border-light-600/20 text-xs uppercase text-main-400 dark:border-darkMain-600/50 dark:text-light-500">
-              <tr>
-                <th class="py-2 pr-4 font-medium">{{ t('general.name') }}</th>
-                <th class="py-2 pr-4 font-medium">{{ t('general.size') }}</th>
-                <th class="py-2 pr-4 font-medium">{{ t('general.time') }}</th>
-                <th class="py-2 text-right font-medium">{{ t('settings.actions') }}</th>
-              </tr>
-              </thead>
-              <tbody class="divide-y divide-light-600/10 dark:divide-darkMain-700/30">
-              <tr v-for="item in sortedBackups" :key="item.path || item.file">
-                <td class="min-w-[14rem] break-all py-2 pr-4 font-mono text-xs text-main-800 dark:text-light-300">{{ item.file }}</td>
-                <td class="whitespace-nowrap py-2 pr-4 text-main-600 dark:text-light-400">
-                  {{ helpersUtils.formatBytes(item.size) }}
-                </td>
-                <td class="whitespace-nowrap py-2 pr-4 text-main-600 dark:text-light-400">
-                  {{ helpersUtils.convertDateToLocale(item.timestamp) }}
-                </td>
-                <td class="whitespace-nowrap py-2 text-right">
-                  <div class="flex items-center justify-end gap-2">
-                    <TBaseButton :rounded="true" size="xs" variant="secondary"
-                                 :disabled="restoring || downloadingFile === item.file"
-                                 :contentLoading="downloadingFile === item.file"
-                                 @click="downloadBackup(item)">
-                      {{ t('settings.download') }}
-                    </TBaseButton>
-                    <TBaseButton :rounded="true" size="xs" variant="secondary"
-                                 :disabled="restoring"
-                                 @click="launchRestore(item)">
-                      {{ t('settings.restore') }}
-                    </TBaseButton>
-                    <TBaseButton :rounded="true" size="xs" variant="secondary"
-                                 class="!border-red-200 !bg-red-50 !text-red-600 hover:!bg-red-100 dark:!border-red-500/40 dark:!bg-red-500/10 dark:!text-red-300 dark:hover:!bg-red-500/20"
-                                 :disabled="restoring || deletingFile === item.file"
-                                 :contentLoading="deletingFile === item.file"
-                                 @click="launchDelete(item)">
-                      {{ deletingFile === item.file ? t('settings.deleting') : t('settings.delete') }}
-                    </TBaseButton>
-                  </div>
-                </td>
-              </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 运行信息 -->
-      <section
-          class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
-        <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('settings.runtime_info') }}</h2>
-        <p class="mt-1 text-xs leading-relaxed text-main-500 dark:text-light-500">
-          {{ t('settings.runtime_info_desc') }}
-        </p>
-
-        <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-          <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-main-400 dark:text-light-500">
-              {{ t('general.version') }}
-            </dt>
-            <dd class="mt-0.5 break-all text-sm text-main-800 dark:text-light-300">
-              {{ system.version || '-' }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-main-400 dark:text-light-500">
-              {{ t('settings.node_platform') }}
-            </dt>
-            <dd class="mt-0.5 break-all text-sm text-main-800 dark:text-light-300">
-              {{ system.nodeversion || '-' }} / {{ system.platform || '-' }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-main-400 dark:text-light-500">
-              {{ t('general.uptime') }}
-            </dt>
-            <dd class="mt-0.5 break-all text-sm text-main-800 dark:text-light-300">
-              {{ uptimeLabel }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-main-400 dark:text-light-500">
-              {{ t('settings.storage_path') }}
-            </dt>
-            <dd class="mt-0.5 break-all font-mono text-xs text-main-800 dark:text-light-300">
-              {{ storagePath || '-' }}
-            </dd>
-          </div>
-          <div class="sm:col-span-2">
-            <dt class="text-xs font-medium uppercase tracking-wide text-main-400 dark:text-light-500">
-              {{ t('settings.database_path') }}
-            </dt>
-            <dd class="mt-0.5 break-all font-mono text-xs text-main-800 dark:text-light-300">
-              {{ databasePath || '-' }}
-            </dd>
-          </div>
-        </dl>
-
-        <!-- 后台定时任务：默认折叠，仅展开时按需拉取一次 -->
-        <details class="mt-5 rounded-md border border-light-600/25 dark:border-darkMain-600/50" @toggle="onSchedulerToggle">
-          <summary
-              class="cursor-pointer select-none px-4 py-3 text-sm font-medium text-main-700 marker:text-main-400 dark:text-light-300">
-            {{ t('settings.schedulers') }}
-            <span class="ml-1 text-xs font-normal text-main-400 dark:text-light-500">
-              ({{ t('settings.schedulers_expand_hint') }})
-            </span>
-          </summary>
-
-          <div class="border-t border-light-600/20 px-4 py-3 dark:border-darkMain-600/50">
-            <p class="mb-3 text-xs leading-relaxed text-main-500 dark:text-light-500">
-              {{ t('settings.schedulers_desc') }}
-            </p>
-
-            <p v-if="schedulers.loading" class="text-sm text-main-400 dark:text-light-500">
+          <div class="p-6">
+            <p v-if="backups.loading" class="py-8 text-center text-sm text-main-400 dark:text-light-600">
               {{ t('general.loading') }}
             </p>
-            <p v-else-if="!schedulers.items.length" class="text-sm text-main-400 dark:text-light-500">
-              {{ t('settings.no_schedulers') }}
+            <p v-else-if="!backups.data.length"
+               class="rounded-lg border border-dashed border-main-200 px-4 py-10 text-center text-sm text-main-400 dark:border-darkMain-300/50 dark:text-light-600">
+              {{ t('settings.no_backups') }}
             </p>
-            <ul v-else class="space-y-3">
+            <div v-else class="-mx-6 -my-6 overflow-x-auto">
+              <table class="w-full table-auto text-left text-sm">
+                <thead
+                    class="border-b border-main-100 bg-main-50/60 text-xs uppercase text-main-400 dark:border-darkMain-300/40 dark:bg-darkMain-700/30 dark:text-light-600">
+                <tr>
+                  <th class="py-2.5 pl-6 pr-4 font-medium">{{ t('general.name') }}</th>
+                  <th class="py-2.5 pr-4 font-medium">{{ t('general.size') }}</th>
+                  <th class="py-2.5 pr-4 font-medium">{{ t('general.time') }}</th>
+                  <th class="py-2.5 pl-2 pr-6 text-right font-medium">{{ t('settings.actions') }}</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-main-100 dark:divide-darkMain-300/40">
+                <tr v-for="item in sortedBackups" :key="item.path || item.file"
+                    class="transition-colors hover:bg-main-50/50 dark:hover:bg-darkMain-500/40">
+                  <td class="min-w-[13rem] break-all py-3 pl-6 pr-4 font-mono text-xs text-main-800 dark:text-light-200">
+                    {{ item.file }}
+                  </td>
+                  <td class="whitespace-nowrap py-3 pr-4 text-xs text-main-600 dark:text-light-400">
+                    {{ helpersUtils.formatBytes(item.size) }}
+                  </td>
+                  <td class="whitespace-nowrap py-3 pr-4 text-xs text-main-600 dark:text-light-400">
+                    {{ helpersUtils.convertDateToLocale(item.timestamp) }}
+                  </td>
+                  <td class="whitespace-nowrap py-3 pl-2 pr-6 text-right">
+                    <div class="flex items-center justify-end gap-1.5">
+                      <TBaseButton :rounded="true" size="xs" variant="secondary"
+                                   :disabled="restoring || downloadingFile === item.file"
+                                   :contentLoading="downloadingFile === item.file"
+                                   @click="downloadBackup(item)">
+                        {{ t('settings.download') }}
+                      </TBaseButton>
+                      <TBaseButton :rounded="true" size="xs" variant="secondary"
+                                   :disabled="restoring"
+                                   @click="launchRestore(item)">
+                        {{ t('settings.restore') }}
+                      </TBaseButton>
+                      <TBaseButton :rounded="true" size="xs" variant="secondary"
+                                   class="!border-red-200 !bg-red-50 !text-red-600 hover:!bg-red-100 dark:!border-red-500/40 dark:!bg-red-500/10 dark:!text-red-300 dark:hover:!bg-red-500/20"
+                                   :disabled="restoring || deletingFile === item.file"
+                                   :contentLoading="deletingFile === item.file"
+                                   @click="launchDelete(item)">
+                        {{ deletingFile === item.file ? t('settings.deleting') : t('settings.delete') }}
+                      </TBaseButton>
+                    </div>
+                  </td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= 面板 3：运行与任务 ================= -->
+        <template v-else-if="activeTab === 'runtime'">
+          <!-- 运行环境与数据路径 -->
+          <section
+              class="overflow-hidden rounded-xl border border-main-200/80 bg-white dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+            <div class="border-b border-main-100 px-6 py-4 dark:border-darkMain-300/40">
+              <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('settings.runtime_info') }}</h2>
+              <p class="mt-0.5 text-xs text-main-500 dark:text-light-600">
+                {{ t('settings.runtime_info_desc') }}
+              </p>
+            </div>
+
+            <!-- 3 列关键环境指标 -->
+            <dl class="grid grid-cols-1 divide-y divide-main-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-darkMain-300/40">
+              <div class="px-6 py-4">
+                <dt class="text-xs font-medium text-main-400 dark:text-light-600">{{ t('general.version') }}</dt>
+                <dd class="mt-1 text-sm font-semibold text-main-900 dark:text-light-100">
+                  {{ system.version || '-' }}
+                </dd>
+              </div>
+              <div class="px-6 py-4">
+                <dt class="text-xs font-medium text-main-400 dark:text-light-600">{{ t('settings.node_platform') }}</dt>
+                <dd class="mt-1 text-sm font-semibold text-main-900 dark:text-light-100">
+                  {{ system.nodeversion || '-' }} · {{ system.platform || '-' }}
+                </dd>
+              </div>
+              <div class="px-6 py-4">
+                <dt class="text-xs font-medium text-main-400 dark:text-light-600">{{ t('general.uptime') }}</dt>
+                <dd class="mt-1 text-sm font-semibold text-main-900 dark:text-light-100">
+                  {{ uptimeLabel }}
+                </dd>
+              </div>
+            </dl>
+
+            <!-- 路径核对区 -->
+            <dl class="divide-y divide-main-100 border-t border-main-100 dark:divide-darkMain-300/40 dark:border-darkMain-300/40">
+              <div class="flex flex-col gap-1 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <dt class="shrink-0 text-xs font-medium text-main-500 dark:text-light-600">
+                  {{ t('settings.storage_path') }}
+                </dt>
+                <dd class="break-all font-mono text-xs text-main-800 dark:text-light-200 sm:text-right">
+                  {{ storagePath || '-' }}
+                </dd>
+              </div>
+              <div class="flex flex-col gap-1 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <dt class="shrink-0 text-xs font-medium text-main-500 dark:text-light-600">
+                  {{ t('settings.database_path') }}
+                </dt>
+                <dd class="break-all font-mono text-xs text-main-800 dark:text-light-200 sm:text-right">
+                  {{ databasePath || '-' }}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <!-- 后台定时任务（直接展示，按需拉取） -->
+          <section
+              class="overflow-hidden rounded-xl border border-main-200/80 bg-white dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+            <div class="border-b border-main-100 px-6 py-4 dark:border-darkMain-300/40">
+              <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('settings.schedulers') }}</h2>
+              <p class="mt-0.5 text-xs text-main-500 dark:text-light-600">
+                {{ t('settings.schedulers_desc') }}
+              </p>
+            </div>
+
+            <div v-if="schedulers.loading" class="px-6 py-8 text-center text-sm text-main-400 dark:text-light-600">
+              {{ t('general.loading') }}
+            </div>
+            <div v-else-if="!schedulers.items.length"
+                 class="px-6 py-8 text-center text-sm text-main-400 dark:text-light-600">
+              {{ t('settings.no_schedulers') }}
+            </div>
+            <ul v-else class="divide-y divide-main-100 dark:divide-darkMain-300/40">
               <li v-for="item in schedulers.items" :key="item.name"
-                  class="flex flex-wrap items-start justify-between gap-3 rounded-md bg-main-50/60 px-3 py-2 dark:bg-darkMain-700/40">
+                  class="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
                 <div class="min-w-0 flex-1">
-                  <p class="text-sm font-medium text-main-900 dark:text-light-100">{{ schedulerLabel(item) }}</p>
-                  <p v-if="schedulerDesc(item)" class="mt-0.5 text-xs text-main-500 dark:text-light-500">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <p class="text-sm font-medium text-main-900 dark:text-light-100">{{ schedulerLabel(item) }}</p>
+                    <span
+                        class="inline-flex items-center rounded-md bg-accent-50 px-2 py-0.5 text-[11px] font-medium text-accent-700 dark:bg-darkAccent-500/15 dark:text-darkAccent-300">
+                      {{ cronLabel(item.cronPattern) }}
+                    </span>
+                  </div>
+                  <p v-if="schedulerDesc(item)" class="mt-1 text-xs text-main-500 dark:text-light-600">
                     {{ schedulerDesc(item) }}
                   </p>
-                  <p class="mt-0.5 text-xs text-main-500 dark:text-light-500">
-                    {{ cronLabel(item.cronPattern) }}
-                  </p>
-                  <p class="mt-0.5 text-xs text-main-500 dark:text-light-500">
-                    {{ t('settings.next_run') }}:
-                    {{ item.nextRun ? helpersUtils.convertDateToLocale(item.nextRun) : '-' }}
+                  <p class="mt-1 text-[11px] text-main-400 dark:text-light-600">
+                    {{ t('settings.next_run') }}：{{ item.nextRun ? helpersUtils.convertDateToLocale(item.nextRun) : '-' }}
                   </p>
                 </div>
                 <TBaseButton v-if="item.name === 'localScanScheduler'" :rounded="true" size="xs"
@@ -261,76 +322,86 @@
                 </TBaseButton>
               </li>
             </ul>
-          </div>
-        </details>
-      </section>
-    </div>
+          </section>
+        </template>
 
-    <!-- ================= Tab 2：运行日志 ================= -->
-    <div v-if="activeTab === 'logs'" class="space-y-4">
-      <section
-          class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('general.logs') }}</h2>
-            <p class="mt-1 text-xs leading-relaxed text-main-500 dark:text-light-500">
-              {{ t('settings.logs_desc') }}
+        <!-- ================= 面板 4：运行日志 ================= -->
+        <section v-else-if="activeTab === 'logs'"
+                 class="overflow-hidden rounded-xl border border-main-200/80 bg-white dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+          <div
+              class="flex flex-wrap items-center justify-between gap-3 border-b border-main-100 px-6 py-4 dark:border-darkMain-300/40">
+            <div>
+              <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('general.logs') }}</h2>
+              <p class="mt-0.5 text-xs text-main-500 dark:text-light-600">
+                {{ t('settings.logs_desc') }}
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <TBaseButton :rounded="true" size="sm" variant="secondary"
+                           :disabled="logs.loading" :contentLoading="logs.loading" @click="fetchLogs">
+                {{ t('settings.refresh') }}
+              </TBaseButton>
+              <TBaseButton :rounded="true" size="sm" variant="secondary"
+                           :disabled="logsDownloading" :contentLoading="logsDownloading" @click="downloadLogs">
+                {{ t('settings.download_logs') }}
+              </TBaseButton>
+            </div>
+          </div>
+
+          <!-- 级别胶囊筛选条 -->
+          <div
+              class="flex flex-wrap items-center justify-between gap-3 border-b border-main-100 bg-main-50/50 px-6 py-2.5 dark:border-darkMain-300/40 dark:bg-darkMain-700/30">
+            <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('settings.log_level')">
+              <button v-for="lv in logLevelOptions" :key="lv.value" type="button"
+                      :class="[logLevel === lv.value
+                        ? 'bg-accent-500 text-white dark:bg-darkAccent-500'
+                        : 'bg-white text-main-600 ring-1 ring-main-200/80 hover:text-main-900 dark:bg-darkMain-600 dark:text-light-400 dark:ring-darkMain-300/50 dark:hover:text-light-100',
+                      'rounded-md px-2.5 py-1 text-xs font-medium transition-colors']"
+                      @click="logLevel = lv.value">
+                {{ lv.label }}
+              </button>
+            </div>
+            <span class="text-xs text-main-400 dark:text-light-600">
+              {{ filteredLogs.length }} / {{ logs.data.length }}
+            </span>
+          </div>
+
+          <div v-if="logs.loading && !logsLoaded" class="px-6 py-10 text-center text-sm text-main-400 dark:text-light-600">
+            {{ t('general.loading') }}
+          </div>
+          <div v-else-if="!filteredLogs.length" class="p-6">
+            <p class="rounded-lg border border-dashed border-main-200 px-4 py-10 text-center text-sm text-main-400 dark:border-darkMain-300/50 dark:text-light-600">
+              {{ t('settings.no_logs') }}
             </p>
           </div>
-          <div class="flex flex-wrap items-end gap-2">
-            <div class="w-36">
-              <TBaseInputGroup :label="t('settings.log_level')">
-                <select v-model="logLevel"
-                        class="block w-full rounded-md border border-main-300 bg-white px-2 py-2 text-sm text-main-800 shadow-sm focus:border-accent-500 focus:outline-none focus:ring-accent-500 dark:border-darkMain-600 dark:bg-darkMain-800 dark:text-light-200">
-                  <option value="ALL">{{ t('settings.log_level_all') }}</option>
-                  <option value="INFO">INFO</option>
-                  <option value="WARN">WARN</option>
-                  <option value="ERROR">ERROR</option>
-                </select>
-              </TBaseInputGroup>
-            </div>
-            <TBaseButton :rounded="true" size="sm" variant="secondary"
-                         :disabled="logs.loading" :contentLoading="logs.loading" @click="fetchLogs">
-              {{ t('settings.refresh') }}
-            </TBaseButton>
-            <TBaseButton :rounded="true" size="sm" variant="secondary"
-                         :disabled="logsDownloading" :contentLoading="logsDownloading" @click="downloadLogs">
-              {{ t('settings.download_logs') }}
-            </TBaseButton>
+          <div v-else class="max-h-[620px] overflow-auto">
+            <table class="w-full table-auto text-left">
+              <thead
+                  class="sticky top-0 border-b border-main-100 bg-main-50/95 text-xs uppercase text-main-400 backdrop-blur-sm dark:border-darkMain-300/40 dark:bg-darkMain-700/95 dark:text-light-600">
+              <tr>
+                <th class="whitespace-nowrap py-2.5 pl-6 pr-4 font-medium">{{ t('general.timestamp') }}</th>
+                <th class="whitespace-nowrap py-2.5 pr-4 font-medium">{{ t('general.level') }}</th>
+                <th class="py-2.5 pr-6 font-medium">{{ t('general.message') }}</th>
+              </tr>
+              </thead>
+              <tbody class="divide-y divide-main-100 dark:divide-darkMain-300/30">
+              <tr v-for="(row, index) in filteredLogs" :key="index"
+                  class="hover:bg-main-50/50 dark:hover:bg-darkMain-500/30">
+                <td class="whitespace-nowrap py-2 pl-6 pr-4 align-top font-mono text-xs text-main-400 dark:text-light-600">
+                  {{ helpersUtils.convertDateToLocale(row.time) }}
+                </td>
+                <td class="whitespace-nowrap py-2 pr-4 align-top font-mono text-xs">
+                  <span :class="getClassForLevel(row.level)">{{ row.level }}</span>
+                </td>
+                <td class="break-words py-2 pr-6 align-top font-mono text-xs" :class="getClassFontForLevel(row.level)">
+                  {{ row.msg }}
+                </td>
+              </tr>
+              </tbody>
+            </table>
           </div>
-        </div>
-
-        <p v-if="!logs.loading && !filteredLogs.length"
-           class="mt-4 rounded-md border border-dashed border-light-600/40 px-4 py-6 text-center text-sm text-main-400 dark:border-darkMain-600/60 dark:text-light-500">
-          {{ t('settings.no_logs') }}
-        </p>
-
-        <div v-else class="mt-4 overflow-x-auto">
-          <table class="w-full table-auto text-left">
-            <thead
-                class="border-b border-light-600/20 text-xs uppercase text-main-400 dark:border-darkMain-600/50 dark:text-light-500">
-            <tr>
-              <th class="whitespace-nowrap py-2 pr-4 font-medium">{{ t('general.timestamp') }}</th>
-              <th class="whitespace-nowrap py-2 pr-4 font-medium">{{ t('general.level') }}</th>
-              <th class="py-2 font-medium">{{ t('general.message') }}</th>
-            </tr>
-            </thead>
-            <tbody class="divide-y divide-light-600/10 dark:divide-darkMain-700/30">
-            <tr v-for="(row, index) in filteredLogs" :key="index">
-              <td class="whitespace-nowrap py-2 pr-4 align-top font-mono text-xs text-main-500 dark:text-light-500">
-                {{ helpersUtils.convertDateToLocale(row.time) }}
-              </td>
-              <td class="whitespace-nowrap py-2 pr-4 align-top font-mono text-xs">
-                <span :class="getClassForLevel(row.level)">{{ row.level }}</span>
-              </td>
-              <td class="py-2 align-top font-mono text-xs" :class="getClassFontForLevel(row.level)">
-                {{ row.msg }}
-              </td>
-            </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   </div>
 </template>
@@ -339,6 +410,12 @@
 // eslint-disable-next-line no-undef
 import { useTranslation } from 'i18next-vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import {
+  AdjustmentsHorizontalIcon,
+  ArchiveBoxIcon,
+  ServerStackIcon,
+  DocumentTextIcon
+} from '@heroicons/vue/24/outline'
 import libraryAPI from '@/api/library'
 import { useNotificationStore } from '@/stores/notificationsStore'
 import helpersUtils from '@/utils/helpers.js'
@@ -351,7 +428,6 @@ import { backendSys, pageTitle } from '@/global'
 import { useDialogStore } from '@/stores/dialogsStore.js'
 import { useUserInterfaceStore } from '@/stores/userInterfaceStore.js'
 import cronstrue from 'cronstrue'
-// 注册 zh_CN 语言包（副作用导入：将 zh_CN 挂到 cronstrue.locales 上）
 import 'cronstrue/locales/zh_CN.js'
 import i18next from 'i18next'
 
@@ -360,14 +436,15 @@ const dialogStore = useDialogStore()
 const notificationsStore = useNotificationStore()
 const UserInterfaceStore = useUserInterfaceStore()
 
-const tabs = [
-  { key: 'general', label: 'general.preferences' },
-  { key: 'logs', label: 'general.logs' }
+const navSections = [
+  { key: 'general', label: 'settings.nav_general', icon: AdjustmentsHorizontalIcon },
+  { key: 'backup', label: 'settings.nav_backup', icon: ArchiveBoxIcon },
+  { key: 'runtime', label: 'settings.nav_runtime', icon: ServerStackIcon },
+  { key: 'logs', label: 'general.logs', icon: DocumentTextIcon }
 ]
 
 const activeTab = ref('general')
 
-// 语言下拉用干净的原生 select，这里按 code 排序便于查找
 const languageOptions = computed(() => {
   return [...(UserInterfaceStore.languages || [])].sort((a, b) => a.name.localeCompare(b.name))
 })
@@ -426,9 +503,6 @@ function displaySaveNotification (section, success) {
   })
 }
 
-/**
- * 保存指定分组的偏好项（逻辑沿用旧版：逐项 postUserPreferenceValue）。
- */
 async function savePreferences (sectionToSave = null) {
   const sectionsToProcess = sectionToSave
     ? settingsConfig.sections.filter(section => section.id === sectionToSave)
@@ -460,19 +534,17 @@ async function savePreferences (sectionToSave = null) {
   }
 
   saving.value = false
-
-  // 重新拉取，确保界面与落盘值一致
   await fetchPreferences()
 }
 
 // ---- 备份 ----
 const backups = reactive({ data: [], loading: false })
+const backupsLoaded = ref(false)
 const backupRunning = ref(false)
 const restoring = ref(false)
 const downloadingFile = ref('')
 const deletingFile = ref('')
 
-// 按时间倒序（最新的在最上面）
 const sortedBackups = computed(() => {
   return [...backups.data].sort((a, b) => {
     const ta = new Date(a.timestamp).getTime() || 0
@@ -488,6 +560,7 @@ async function fetchBackups () {
 
   if (response.success) {
     backups.data = Array.isArray(response.body) ? response.body : []
+    backupsLoaded.value = true
   } else {
     notificationsStore.showNotification({
       title: t('settings.backup'),
@@ -507,7 +580,6 @@ async function launchBackup () {
       message: t('settings.backup_launched'),
       type: 'success'
     })
-    // 备份完成后刷新列表
     await fetchBackups()
   } else {
     notificationsStore.showNotification({
@@ -614,7 +686,7 @@ async function launchDelete (backupItem) {
   }
 }
 
-// ---- 定时任务（按需拉取，无轮询） ----
+// ---- 定时任务（切到运行面板时按需拉取，无轮询） ----
 const schedulers = reactive({ items: [], loading: false })
 const scanning = ref(false)
 const schedulersFetched = ref(false)
@@ -632,14 +704,6 @@ async function fetchSchedulers () {
   }
 }
 
-function onSchedulerToggle (event) {
-  // 只在展开时拉取一次，避免无意义的定时轮询
-  if (event.target?.open && !schedulersFetched.value) {
-    fetchSchedulers()
-  }
-}
-
-// 已知调度器 -> i18n 文案 key（未知调度器回落显示原始 name）
 const SCHEDULER_LABELS = {
   maintenanceScheduler: 'settings.scheduler_maintenance',
   computeReadingScheduler: 'settings.scheduler_compute_reading',
@@ -662,7 +726,6 @@ function schedulerDesc (item) {
   return key ? t(key) : ''
 }
 
-// 当前界面语言：跟随 i18next 实际生效语言，切换时驱动 cron 文案即时刷新
 const currentLanguage = ref(i18next.language || UserInterfaceStore.userLanguage || 'en')
 const handleLanguageChanged = (lng) => { currentLanguage.value = lng }
 i18next.on('languageChanged', handleLanguageChanged)
@@ -695,7 +758,6 @@ async function runLocalScan () {
       message: t('settings.local_scan_triggered'),
       type: 'success'
     })
-    // 刷新一次，更新 lastRun / nextRun
     await fetchSchedulers()
   } else {
     notificationsStore.showNotification({
@@ -712,6 +774,13 @@ const logsLoaded = ref(false)
 const logsDownloading = ref(false)
 const logLevel = ref('ALL')
 
+const logLevelOptions = computed(() => [
+  { value: 'ALL', label: t('settings.log_level_all') },
+  { value: 'INFO', label: 'INFO' },
+  { value: 'WARN', label: 'WARN' },
+  { value: 'ERROR', label: 'ERROR' }
+])
+
 const filteredLogs = computed(() => {
   if (logLevel.value === 'ALL') return logs.data
   return logs.data.filter(row => String(row.level || '').toUpperCase() === logLevel.value)
@@ -720,20 +789,20 @@ const filteredLogs = computed(() => {
 function getClassForLevel (level) {
   switch (String(level || '').toUpperCase()) {
     case 'INFO':
-      return 'inline-flex items-center rounded-sm bg-blue-100 px-1.5 text-xs text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
+      return 'inline-flex items-center rounded bg-blue-100 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
     case 'ERROR':
-      return 'inline-flex items-center rounded-sm bg-red-100 px-1.5 text-xs text-red-700 dark:bg-red-500/20 dark:text-red-300'
+      return 'inline-flex items-center rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-500/20 dark:text-red-300'
     case 'WARN':
-      return 'inline-flex items-center rounded-sm bg-yellow-100 px-1.5 text-xs text-yellow-800 dark:bg-yellow-500/20 dark:text-yellow-300'
+      return 'inline-flex items-center rounded bg-yellow-100 px-1.5 py-0.5 text-[11px] font-medium text-yellow-800 dark:bg-yellow-500/20 dark:text-yellow-300'
     default:
-      return 'inline-flex items-center rounded-sm bg-main-100 px-1.5 text-xs text-main-600 dark:bg-darkMain-600 dark:text-light-400'
+      return 'inline-flex items-center rounded bg-main-100 px-1.5 py-0.5 text-[11px] font-medium text-main-600 dark:bg-darkMain-500 dark:text-light-400'
   }
 }
 
 function getClassFontForLevel (level) {
   switch (String(level || '').toUpperCase()) {
     case 'INFO':
-      return 'text-blue-700 dark:text-blue-300'
+      return 'text-main-700 dark:text-light-200'
     case 'ERROR':
       return 'text-red-700 dark:text-red-300'
     case 'WARN':
@@ -775,12 +844,15 @@ async function downloadLogs () {
   }
 }
 
-// ---- Tab 切换 ----
+// ---- 导航切换（按需加载） ----
 function switchTab (key) {
   if (activeTab.value === key) return
   activeTab.value = key
-  // 切到日志 Tab 时才拉日志，减少首屏请求
-  if (key === 'logs' && !logsLoaded.value) {
+  if (key === 'backup' && !backupsLoaded.value) {
+    fetchBackups()
+  } else if (key === 'runtime' && !schedulersFetched.value) {
+    fetchSchedulers()
+  } else if (key === 'logs' && !logsLoaded.value) {
     fetchLogs()
   }
 }
@@ -801,6 +873,5 @@ onMounted(() => {
   document.title = t('navigation.settings')
   pageTitle.value = t('navigation.settings')
   fetchPreferences()
-  fetchBackups()
 })
 </script>
