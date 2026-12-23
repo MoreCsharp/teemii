@@ -459,7 +459,13 @@ export default {
 
   async downloadBackup (payload) {
     const endpoint = '/api/v2/backup/download'
-    return await axios.post(endpoint, payload, { responseType: 'blob' })
+    const headers = {}
+    const authStore = useAuthStore()
+    // 开启鉴权后下载备份同样需要携带 JWT，否则会被 401 拒绝
+    if (authStore.isLoggedIn) {
+      headers.Authorization = `Bearer ${authStore.getJWT}`
+    }
+    return await axios.post(endpoint, payload, { responseType: 'blob', headers })
   },
 
   // scrobblers API,
