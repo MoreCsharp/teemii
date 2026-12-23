@@ -84,11 +84,13 @@
     <div v-show="desktopSidebarOpen"
          class="hidden overflow-hidden lg:fixed lg:inset-y-0 lg:z-50 lg:flex lg:w-72 lg:flex-col">
       <div class="flex grow flex-col gap-y-5 overflow-y-auto bg-main-500 p-6 scrollbar-none">
-        <div class="mx-auto flex shrink-0 items-center">
-          <router-link :to="{ name: 'Manga', params: {id: manga?.id, page: 1} }">
-            <p class="line-clamp-1 text-xs font-bold uppercase tracking-widest text-light-600 transition duration-100 hover:text-accent-500">
-              {{ manga?.canonicalTitle }} </p>
+        <div class="mx-auto flex shrink-0 flex-col items-center gap-1">
+          <router-link :to="{ name: 'Manga', params: {id: manga?.id, page: 1} }"
+                       class="flex items-center gap-1 text-xs font-bold uppercase tracking-widest text-light-600 transition duration-100 hover:text-accent-500">
+            <ArrowLeftIcon class="h-4 w-4 shrink-0" aria-hidden="true"/>
+            <span class="line-clamp-1">{{ t('reader.back_to_manga') }}</span>
           </router-link>
+          <p class="line-clamp-1 text-xs text-light-500">{{ manga?.canonicalTitle }}</p>
         </div>
 
         <nav class="mx-auto flex" aria-label="reader navigation">
@@ -128,29 +130,30 @@
                 <p class="mx-auto whitespace-nowrap text-xs text-white">{{ viewer.currentPage }} /
                   {{ viewer.totalPages }}</p>
               </div>
-              <button @click="gotoPage(1)"
-                      class="inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
+              <button :data-tip="t('reader.first_page')" @click="gotoPage(1)"
+                      class="tooltip tooltip-bottom inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
                 <component :is="ArrowUpCircleIcon" class="mx-auto h-5 w-5" aria-hidden="true"/>
               </button>
-              <button @click="changePageMode(viewer.pageMode)"
-                      class="inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
+              <button :data-tip="viewer.pageMode.hint" @click="changePageMode(viewer.pageMode)"
+                      class="tooltip tooltip-bottom inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
                 <component :is="viewer.pageMode.icon" class="mx-auto h-5 w-5" aria-hidden="true"/>
               </button>
-              <button @click="changeFitMode(viewer.fitMode)"
-                      class="inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
+              <button :data-tip="viewer.fitMode.hint" @click="changeFitMode(viewer.fitMode)"
+                      class="tooltip tooltip-bottom inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
                 <component :is="viewer.fitMode.icon" class="mx-auto h-5 w-5" aria-hidden="true"/>
               </button>
               <button @click="toggleReadingDirection()"
-                      :data-tip="readingDirection === 'rtl' ? 'RTL' : 'LTR'"
+                      :data-tip="readingDirection === 'rtl' ? t('reader.direction_rtl') : t('reader.direction_ltr')"
                       class="tooltip tooltip-bottom inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
                 <component :is="ArrowsRightLeftIcon" class="mx-auto h-5 w-5" aria-hidden="true"/>
               </button>
               <button @click="toggleFullScreen()"
-                      class="inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
+                      :data-tip="t('reader.fullscreen')"
+                      class="tooltip tooltip-bottom inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
                 <component :is="ComputerDesktopIcon" class="mx-auto h-5 w-5" aria-hidden="true"/>
               </button>
               <span class="tooltip tooltip-bottom py-1 before:text-xs before:content-[attr(data-tip)]"
-                    data-tip="your rating">
+                    :data-tip="t('reader.tooltip_rating')">
 
               <TBaseRating v-model="chapter.userRating" :disabled="false" colorClass="bg-orange-400"
                            sizeClass="rating-xs"
@@ -201,6 +204,15 @@
         </div>
       </div>
 
+      <!-- 侧栏折叠时的浮动「返回详情」按钮 -->
+      <router-link v-show="!desktopSidebarOpen"
+                   :to="{ name: 'Manga', params: { id: manga?.id, page: 1 } }"
+                   :data-tip="t('reader.back_to_manga')"
+                   class="tooltip tooltip-bottom fixed left-4 top-4 z-50 hidden items-center gap-1 rounded-full bg-main-900/70 px-3 py-1.5 text-xs font-medium text-light-100 backdrop-blur transition hover:bg-accent-600 hover:text-white lg:inline-flex">
+        <ArrowLeftIcon class="h-4 w-4" aria-hidden="true"/>
+        <span>{{ t('reader.back_to_manga') }}</span>
+      </router-link>
+
       <!-- Top menu for mobile -->
       <div
           class="sticky top-0 z-40 flex w-full items-center gap-x-6 overflow-hidden bg-main-900 p-4 shadow-sm lg:hidden">
@@ -221,16 +233,19 @@
         <div class="mx-auto mr-4 flex gap-x-4 text-white">
           <!-- Toolbar -->
           <button @click="gotoPage(1)" class="toolbar-button">
+            <span class="sr-only">{{ t('reader.first_page') }}</span>
             <component :is="ArrowUpCircleIcon" class="h-5 w-5" aria-hidden="true"/>
           </button>
           <button @click="changePageMode(viewer.pageMode)" class="toolbar-button">
+            <span class="sr-only">{{ viewer.pageMode.hint }}</span>
             <component :is="viewer.pageMode.icon" class="h-5 w-5" aria-hidden="true"/>
           </button>
           <button @click="changeFitMode(viewer.fitMode)" class="toolbar-button">
+            <span class="sr-only">{{ viewer.fitMode.hint }}</span>
             <component :is="viewer.fitMode.icon" class="h-5 w-5" aria-hidden="true"/>
           </button>
-          <button @click="toggleReadingDirection()" class="toolbar-button"
-                  :data-tip="readingDirection === 'rtl' ? 'RTL' : 'LTR'">
+          <button @click="toggleReadingDirection()" class="toolbar-button">
+            <span class="sr-only">{{ readingDirection === 'rtl' ? t('reader.direction_rtl') : t('reader.direction_ltr') }}</span>
             <component :is="ArrowsRightLeftIcon" class="h-5 w-5" aria-hidden="true"/>
           </button>
           <!-- End Toolbar -->
@@ -262,7 +277,7 @@
                       <p>By the way, what did you think of this chapter?</p>
                     </div>
                     <span class="tooltip tooltip-bottom py-1 before:text-xs before:content-[attr(data-tip)]"
-                          data-tip="your rating">
+                          :data-tip="t('reader.tooltip_rating')">
                     <TBaseRating v-model="chapter.userRating" :disabled="false" colorClass="bg-orange-400"
                                  sizeClass="rating-md"
                                  @change="onUpdateChapter"/>
@@ -348,11 +363,13 @@
 import libraryAPI from '../api/library'
 import { Waypoint } from 'vue-waypoint'
 import page from '../components/page.vue'
-import { useRoute } from 'vue-router'
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, onUnmounted, reactive, ref, watch, nextTick } from 'vue'
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { useChapterStore } from '@/stores/chaptersStore.js'
+import { useTranslation } from 'i18next-vue'
 import {
+  ArrowLeftIcon,
   ArrowUpCircleIcon,
   ArrowsRightLeftIcon,
   Bars3Icon, XMarkIcon,
@@ -365,37 +382,71 @@ import {
   ComputerDesktopIcon
 } from '@heroicons/vue/24/outline'
 import { debounce } from 'lodash'
-import router from '@/router'
 import TBaseRating from '@/components/base/TBaseRating.vue'
 
 const route = useRoute()
+const router = useRouter()
+
+const { t } = useTranslation()
+
+const readStorage = (key, fallback = null) => {
+  try {
+    const v = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null
+    return v ?? fallback
+  } catch (e) {
+    return fallback
+  }
+}
+
+const writeStorage = (key, value) => {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(value))
+  } catch (e) {
+    // ignore storage errors
+  }
+}
 
 // UX - constants
 const pageModes = [
-  { name: 'single', id: 0, current: false, icon: DocumentIcon, hint: 'single page' },
-  { name: 'double', id: 1, current: false, icon: BookOpenIcon, hint: 'double page' },
-  { name: 'long-strip', id: 2, current: false, icon: RectangleStackIcon, hint: 'long strip' }
+  { name: 'single', id: 0, current: false, icon: DocumentIcon, hintKey: 'reader.mode_single' },
+  { name: 'double', id: 1, current: false, icon: BookOpenIcon, hintKey: 'reader.mode_double' },
+  { name: 'long-strip', id: 2, current: false, icon: RectangleStackIcon, hintKey: 'reader.mode_long_strip' }
 ]
 const fitModes = [
-  { name: 'height', id: 0, current: false, icon: ChevronUpDownIcon, hint: 'fit height', class: 'mx-auto h-screen' },
-  { name: 'width', id: 1, current: false, icon: MinusIcon, hint: 'fit width', class: 'mx-auto w-screen h-screen' },
-  { name: 'both', id: 2, current: false, icon: ArrowsPointingOutIcon, hint: 'fit both', class: 'mx-auto w-screen' }
+  { name: 'height', id: 0, current: false, icon: ChevronUpDownIcon, hintKey: 'reader.fit_height', class: 'mx-auto h-screen' },
+  { name: 'width', id: 1, current: false, icon: MinusIcon, hintKey: 'reader.fit_width', class: 'mx-auto w-screen h-screen' },
+  { name: 'both', id: 2, current: false, icon: ArrowsPointingOutIcon, hintKey: 'reader.fit_both', class: 'mx-auto w-screen' }
 ]
+
+// 把 hint 映射到当前语言包文案（模式/适配按钮的 tooltip 与移动端 sr-only 都用它）
+const localizeModes = () => {
+  pageModes.forEach(m => { m.hint = t(m.hintKey) })
+  fitModes.forEach(m => { m.hint = t(m.hintKey) })
+}
 
 // UX - variables
 const pagesRef = ref(null)
 const mobileSidebarOpen = ref(false)
-const desktopSidebarOpen = ref(true)
 const showNavigator = ref(false)
 const gridContainer = ref(null)
 const showTopGradient = ref(false)
 const showBottomGradient = ref(true)
 
+// --- 阅读偏好持久化 key
+const PAGE_MODE_KEY = 'teemii:pageMode'
+const FIT_MODE_KEY = 'teemii:fitMode'
+const SIDEBAR_KEY = 'teemii:readerSidebar'
+
+localizeModes()
+const desktopSidebarOpen = ref(readStorage(SIDEBAR_KEY) !== 'false')
+
 // --- viewer settings
 const viewer = reactive({})
-viewer.pageMode = pageModes[2]
-viewer.fitMode = fitModes[0]
-viewer.class = 'lazyload mx-auto img'
+const storedPageMode = pageModes.find(m => m.name === readStorage(PAGE_MODE_KEY))
+viewer.pageMode = storedPageMode || pageModes[2]
+const storedFitMode = fitModes.find(m => m.name === readStorage(FIT_MODE_KEY))
+viewer.fitMode = storedFitMode || fitModes[0]
+viewer.class = 'img mx-auto'
 function normalizePage (value) {
   const n = parseInt(value, 10)
   if (isNaN(n) || n < 1) return 1
@@ -438,6 +489,7 @@ function formatNumber (number) {
 
 function toggleSidebar () {
   desktopSidebarOpen.value = !desktopSidebarOpen.value
+  writeStorage(SIDEBAR_KEY, desktopSidebarOpen.value)
 }
 
 function pageNumberNavBarClass (n) {
@@ -450,14 +502,11 @@ function pageNumberNavBarClass (n) {
 }
 
 function previewThumbClass (n) {
-  let classList
+  let classList = 'rounded-lg ring-offset-2 transition duration-100 '
   if (n === Number(viewer.currentPage)) {
-    classList = 'border-4 border-accent-400'
-  }
-
-  // blur pages not yet read
-  if (n > Number(viewer.currentPage)) {
-    classList = classList + ' filter blur-sm'
+    classList = classList + 'border-4 border-accent-400'
+  } else if (n < Number(viewer.progression)) {
+    classList = classList + 'opacity-80 hover:opacity-100'
   }
 
   return classList
@@ -494,7 +543,7 @@ const computeClass = async () => {
 
 // Data - variables
 const isLoaded = ref(false)
-const chapterId = route.params.id
+const chapterId = ref(route.params.id)
 const chapterStore = useChapterStore()
 const storeIsLoading = computed(() => chapterStore.getIsLoading)
 const chapter = computed(() => chapterStore.getChapter)
@@ -508,7 +557,7 @@ let lastPageSent = -1
 // Data - functions
 const debouncedReadStatus = debounce((pageId, pageNum) => {
   if (lastPageSent === pageNum) return
-  const payload = { mangaId: manga.value.id, slug: manga.value.slug, chapterId, chapterNum: chapter.value.chapter }
+  const payload = { mangaId: manga.value.id, slug: manga.value.slug, chapterId: chapterId.value, chapterNum: chapter.value.chapter }
 
   libraryAPI.publishReadStatus(pageId, pageNum, payload).then((response) => {
     if (response.success) lastPageSent = pageNum
@@ -538,11 +587,10 @@ const changePageMode = (current) => {
   let newMode = current.id + 1
   if (newMode > pageModes.length - 1) { newMode = 0 }
   viewer.pageMode = pageModes[newMode]
+  writeStorage(PAGE_MODE_KEY, viewer.pageMode.name)
   computeClass()
   if (newMode === 2) {
-    setTimeout(() => {
-      gotoPage(viewer.currentPage)
-    }, 2000)
+    nextTick(() => gotoPage(viewer.currentPage, false))
   }
   focusOnViewer()
 }
@@ -551,13 +599,12 @@ const changeFitMode = (current) => {
   let newMode = current.id + 1
   if (newMode > fitModes.length - 1) { newMode = 0 }
   viewer.fitMode = fitModes[newMode]
+  writeStorage(FIT_MODE_KEY, viewer.fitMode.name)
   computeClass()
   focusOnViewer()
 }
 
 const updateViewerPos = (p) => {
-  lazyLoad(p)
-  // ocr(pages.value[p - 1].id)
   viewer.currentPage = p
   viewer.currItem = pages.value[p - 1]
   viewer.nextcurrItem = pages.value[p]
@@ -567,40 +614,17 @@ const updateViewerPos = (p) => {
   }
 }
 
-function lazyLoad (page) {
-  const dom = document.getElementById(`page-${page}`)
-  if (!dom) return
-  // find all image with data-src attribute
-  const lazyImages = dom.querySelectorAll('img[data-src]')
-
-  // for each image found
-  lazyImages.forEach((img) => {
-    const src = img.getAttribute('data-src')
-    if (!src) return
-    img.src = src
-    img.onload = function () {
-      img.removeAttribute('data-src')
-    }
-  })
-}
-
 async function gotoNextChapter () {
-  const chapterId = nextChapter.value.id
-  if (chapterId) {
-    await router.push({
-      name: 'Chapter', params: { id: chapterId, page: 1 }
-    })
-    await router.go(0)
+  const id = nextChapter.value?.id
+  if (id) {
+    await router.push({ name: 'Chapter', params: { id, page: 1 } })
   }
 }
 
 async function gotoPrevChapter () {
-  const chapterId = prevChapter.value.id
-  if (chapterId) {
-    await router.push({
-      name: 'Chapter', params: { id: chapterId, page: 1 }
-    })
-    await router.go(0)
+  const id = prevChapter.value?.id
+  if (id) {
+    await router.push({ name: 'Chapter', params: { id, page: 1 } })
   }
 }
 
@@ -750,34 +774,66 @@ function toggleFullScreen () {
   }
 }
 
+// 加载章节：切话只重取数据，不整页刷新，保留阅读模式/方向等偏好
+async function loadChapter (id, targetPage) {
+  if (!id) return
+  lastPageSent = -1
+  isLoaded.value = false
+
+  try {
+    await Promise.all([
+      chapterStore.fetchChapter(id),
+      chapterStore.fetchChapterPages(id)
+    ])
+  } catch (e) {
+    return
+  }
+  if (!chapter.value || !pages.value.length) return
+
+  isLoaded.value = true
+  viewer.totalPages = pagesCount.value
+  viewer.pageId = pages.value[0].id
+  viewer.currItem = pages.value[0]
+  viewer.nextcurrItem = pages.value[1] || pages.value[0]
+  viewer.progression = Math.max(
+    Math.round(((chapter.value.readProgress || 0) * pagesCount.value) / 100), 1
+  )
+
+  // 归一化 route.params.page：< 1 或 NaN 都视为第 1 页
+  let page = normalizePage(targetPage ?? route.params.page)
+  if (viewer.totalPages && page > viewer.totalPages) page = viewer.totalPages
+  viewer.currentPage = page
+  viewer.currItem = pages.value[page - 1] || pages.value[0]
+  viewer.nextcurrItem = pages.value[page] || viewer.currItem
+  computeClass()
+
+  await nextTick()
+  attachGridScroll()
+  checkScroll()
+  focusOnViewer()
+  document.title = `${manga.value?.canonicalTitle || ''} - ${chapter.value?.canonicalTitle || ''}`
+  if (viewer.currentPage > 1) gotoPage(viewer.currentPage, false)
+}
+
+function attachGridScroll () {
+  const el = gridContainer.value
+  if (!el) return
+  el.removeEventListener('scroll', checkScroll)
+  el.addEventListener('scroll', checkScroll)
+}
+
 // on mounted
 onMounted(() => {
-  chapterStore.fetchChapter(chapterId)
-
   window.addEventListener('keydown', onKeyDown)
+  loadChapter(chapterId.value, route.params.page)
+})
 
-  chapterStore.fetchChapterPages(chapterId).then(() => {
-    isLoaded.value = true
-    viewer.totalPages = pagesCount.value
-    viewer.currItem = pages.value[0]
-    viewer.nextcurrItem = pages.value[1]
-    viewer.pageId = pages.value[0].id
-    viewer.progression = Math.round((chapter.value.readProgress * pagesCount.value) / 100)
-
-    // 归一化 route.params.page：< 1 或 NaN 都视为第 1 页
-    let page = normalizePage(route.params.page)
-    if (viewer.totalPages && page > viewer.totalPages) page = viewer.totalPages
-    viewer.currentPage = page
-
-    setTimeout(() => {
-      gridContainer.value?.addEventListener('scroll', checkScroll)
-      checkScroll()
-      lazyLoad(1)
-      focusOnViewer()
-      document.title = `${manga?.value.canonicalTitle} - ${chapter?.value.canonicalTitle}`
-      if (viewer.currentPage > 1) gotoPage(viewer.currentPage, false)
-    }, 1000)
-  })
+// 切话监听：同一组件内复用，不白屏重载
+watch(() => route.params.id, (newId, oldId) => {
+  if (!newId || newId === oldId) return
+  chapterId.value = newId
+  mobileSidebarOpen.value = false
+  loadChapter(newId, route.params.page)
 })
 
 onUnmounted(() => {

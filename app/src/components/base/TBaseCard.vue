@@ -7,7 +7,7 @@
       <div class="flex justify-between">
         <span
             class="line-clamp-1 truncate text-left text-xs font-medium uppercase tracking-widest text-main-700 dark:text-light-500">
-          <TBaseLoadingIcon v-if="contentLoading" :loading="loading" :contentLoading="contentLoading" :error="error"/>
+          <TBaseLoadingIcon v-if="contentLoading" :loading="loading" :error="error"/>
           {{ headerText }}
         </span>
         <TBaseRating v-if="score > 0 && progression > 1" :disabled="true" v-model="starScore" colorClass="bg-orange-400"
@@ -18,32 +18,38 @@
       </p>
     </div>
     <div class="group/item block transition-all duration-1000 ease-in-out">
-      <div
-          class="h-[80px] sm:h-[120px] w-[140px] sm:w-[200px] overflow-hidden rounded-md
-          dark:border-darkLight-500 border border-light-600/60">
-        <div class="relative flex">
-          <div class="overflow-visible">
-            <router-link :to="to">
-              <div class="h-[80px] sm:h-[120px] w-[140px] sm:w-[200px] scale-125 bg-black bg-cover bg-top bg-no-repeat"
-                   :style="{'backgroundImage': `url(${image})`}">
-              </div>
-            </router-link>
+      <div class="relative h-[80px] sm:h-[120px] w-[140px] sm:w-[200px] overflow-hidden rounded-md border border-light-600/60 dark:border-darkLight-500">
+        <router-link v-if="to && to.name" :to="to"
+                     class="block h-full w-full">
+          <div class="h-full w-full bg-cover bg-center bg-no-repeat"
+               :style="{ backgroundImage: `url(${image})` }">
           </div>
-          <div v-show="state === 3 && progression < 2"
-               class="absolute -right-8 -top-8 z-10 flex h-12 w-12 rotate-45 bg-yellow-500/90"></div>
-          <span class="absolute -bottom-10 -left-8 min-h-[60px] min-w-[120px] bg-main-900 blur-xl"></span>
+        </router-link>
+        <div v-else
+             class="relative h-full w-full bg-cover bg-center bg-no-repeat"
+             :style="{ backgroundImage: `url(${image})` }">
+          <TBaseLoadingIcon v-if="contentLoading" class="absolute inset-0 m-auto" :loading="loading" :error="error"/>
         </div>
+        <div v-if="to && to.name && contentLoading"
+             class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
+          <TBaseLoadingIcon :loading="loading" :error="error"/>
+        </div>
+        <div v-show="state === 3 && progression < 2"
+             class="pointer-events-none absolute -right-8 -top-8 z-10 flex h-12 w-12 rotate-45 bg-yellow-500/90"></div>
       </div>
-      <div class="relative -top-8 z-10 mx-auto ml-2 ">
-
-      </div>
+    </div>
+    <div class="mt-0.5 flex w-[140px] sm:w-[200px] items-center justify-between gap-1">
+      <span class="line-clamp-1 truncate text-[11px] font-medium text-main-500 dark:text-light-500">
+        {{ progressCaption ? progressCaption : '\u00A0' }}
+      </span>
+      <component :is="heroIcons['CheckCircleIcon']" v-if="state === 3 && progression >= 100"
+                 class="h-3.5 w-3.5 shrink-0 text-accent-600 dark:text-darkAccent-400"/>
     </div>
   </div>
 </template>
 <script setup>
 import { ref, reactive } from 'vue'
 import * as heroIcons from '@heroicons/vue/24/solid'
-import TBaseActionIcon from '@/components/base/TBaseActionIcon.vue'
 import TBaseLoadingIcon from '@/components/base/TBaseLoadingIcon.vue'
 
 const props = defineProps({

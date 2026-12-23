@@ -49,7 +49,7 @@
                     'border-transparent text-main-500 hover:border-accent-300 hover:text-main-700 dark:text-darkAccent-700 hover:dark:border-darkAccent-300 hover:dark:text-darkAccent-300',
                     'whitespace-nowrap border-b-2 px-1 py-4 text-sm font-medium']"
                      :aria-current="tab.current ? 'page' : undefined"
-                     @click="toggleTabs(tab.index)"
+                     @click.prevent="toggleTabs(tab.index)"
                   >
                     {{ tab.name }}
                   </a>
@@ -60,156 +60,154 @@
         </div>
       </div>
 
-      <div v-if="tabs[1].current" class="container mx-auto ">
-        <Popover class="relative">
-          <PopoverButton
-              class="inline-flex items-center rounded-md bg-light-400 px-2 py-1 text-xs font-semibold text-main-600
-              dark:bg-darkMain-500 dark:text-light-400">
+      <!-- 书库顶部栏：实时搜索 + 阅读状态胶囊 + 排序，全部常驻可见 -->
+      <div v-if="tabs[0].current" class="pb-4 pt-4">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div class="min-w-0 flex-1">
+            <TBaseInput
+                v-model="filters.searchText"
+                :placeholder="t('mangas.search_placeholder')"
+                iconLeft="MagnifyingGlassIcon"
+                @input="onSearched"
+            />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Read status">
+            <button v-for="status in readStatusOptions" :key="status.value" type="button"
+                    class="rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+                    :class="filters.readStatus === status.value
+                      ? 'bg-accent-500 text-white dark:bg-darkAccent-500 dark:text-light-100'
+                      : 'bg-light-400 text-main-600 hover:bg-accent-100 dark:bg-darkMain-500 dark:text-light-400 dark:hover:bg-darkAccent-700'"
+                    @click="setReadStatus(status.value)">
+              {{ t(status.label) }}
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <select v-model="filters.orderByField" aria-label="Sort by"
+                    @change="onSearched"
+                    class="rounded-md border border-main-300 bg-white py-1.5 pl-3 pr-8 text-xs font-medium
+                    text-main-600 focus:border-accent-500 focus:outline-none focus:ring-accent-500
+                    dark:border-darkLight-400 dark:bg-darkMain-500 dark:text-light-300">
+              <option v-for="option in sortOptions" :key="option.value" :value="option.value">
+                {{ t(option.label) }}
+              </option>
+            </select>
+            <button type="button"
+                    class="inline-flex items-center gap-1 rounded-md bg-light-400 px-2 py-1.5 text-xs font-semibold text-main-600
+                    hover:bg-accent-100 dark:bg-darkMain-500 dark:text-light-400 dark:hover:bg-darkAccent-700"
+                    :title="t(getSearchOrderBy ? 'manga.sort_asc' : 'manga.sort_desc')"
+                    @click="sortData">
+              <component :is="heroIcons[getSearchOrderBy ? 'BarsArrowUpIcon' : 'BarsArrowDownIcon']" class="h-4 w-4"/>
+              <span class="hidden sm:inline">{{ t(getSearchOrderBy ? 'manga.sort_asc' : 'manga.sort_desc') }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 更多筛选：只有存在类型标签或年份范围时才出现 -->
+        <div v-if="hasExtraFilters || (hasYearRange && yearsFilterActive)" class="mt-3">
+          <button type="button"
+                  class="inline-flex items-center gap-2 rounded-md bg-light-400 px-2 py-1 text-xs font-semibold text-main-600
+                  dark:bg-darkMain-500 dark:text-light-400"
+                  :aria-expanded="showMoreFilters" @click="showMoreFilters = !showMoreFilters">
             <span>{{ t('general.filters') }}</span>
-            <div class="ml-2 shrink-0">
-              <TBaseIcon :solid="true" name="AdjustmentsHorizontalIcon" aria-hidden="true"
-                         class="h-5 w-5 text-accent-700 dark:text-darkAccent-400"/>
+            <TBaseIcon :solid="true" name="AdjustmentsHorizontalIcon" aria-hidden="true"
+                       class="h-4 w-4 text-accent-700 dark:text-darkAccent-400"/>
+            <span v-if="activeExtraFilterCount > 0"
+                  class="rounded-full bg-accent-500 px-1.5 text-[10px] font-bold text-white dark:bg-darkAccent-500">
+              {{ activeExtraFilterCount }}
+            </span>
+            <component :is="heroIcons[showMoreFilters ? 'ChevronUpIcon' : 'ChevronDownIcon']" class="h-4 w-4"/>
+          </button>
+
+          <div v-show="showMoreFilters"
+               class="mt-2 flex flex-col gap-4 rounded-lg bg-light-400 p-4 dark:bg-darkMain-500 md:flex-row md:items-end">
+            <TBaseInputGroup v-if="availableGenres.length > 0" :label="t('general.genres')" class="min-w-0 flex-1">
+              <div class="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                <button v-for="genre in availableGenres" :key="genre" type="button"
+                        class="rounded-full px-2.5 py-1 text-xs transition-colors"
+                        :class="filters.genres.includes(genre)
+                          ? 'bg-accent-500 font-semibold text-white dark:bg-darkAccent-500'
+                          : 'bg-white text-main-600 hover:bg-accent-100 dark:bg-darkMain-700 dark:text-light-400'"
+                        @click="toggleGenre(genre)">
+                  {{ genre }}
+                </button>
+              </div>
+            </TBaseInputGroup>
+
+            <TBaseInputGroup v-if="filters.years.length === 2"
+                             :label="`${t('general.published')}: ${filters.years[0]} - ${filters.years[1]}`">
+              <div class="pb-2">
+                <TBaseVueSlider
+                    class="w-full md:w-64"
+                    v-model="filters.years"
+                    :min="mangasYearsMinMax[0]"
+                    :max="mangasYearsMinMax[1]"
+                    :merge="1"
+                    :tooltips="false"
+                    @change="onSearched"
+                ></TBaseVueSlider>
+              </div>
+            </TBaseInputGroup>
+
+            <div class="flex gap-2 md:pb-2">
+              <TBaseButton variant="secondary" :rounded="true" size="sm"
+                           :disabled="activeExtraFilterCount === 0"
+                           @click="clearGenresAndYears">
+                {{ t('general.clear') }}
+              </TBaseButton>
             </div>
-          </PopoverButton>
-
-          <transition
-              enter-active-class="transition-opacity ease-out duration-300"
-              enter-from-class="opacity-0"
-              enter-to-class="opacity-100"
-              leave-active-class="transition-opacity ease-in duration-200"
-              leave-from-class="opacity-100"
-              leave-to-class="opacity-0"
-          >
-            <PopoverPanel class="relative origin-top">
-
-              <TBaseFilterWrapper
-                  :row-on-xl="true"
-                  class="-top-[6px] rounded-b-lg bg-light-400 dark:bg-darkMain-500"
-                  @clear="clearFilter"
-              >
-                <TBaseInputGroup :label="t('general.genres')">
-                  <BaseMultiselect
-                      v-model="filters.genres"
-                      :options="itemGenres"
-                      searchable
-                      placeholder="Genres"
-                      mode="tags"
-                      @update:modelValue="onSearched"
-                  />
-                </TBaseInputGroup>
-
-                <TBaseInputGroup :label="t('general.demographics')">
-                  <TBaseSelectInput
-                      v-model="filters.types"
-                      :options="itemPubDemographics"
-                      searchable
-                      :allow-empty="true"
-                      placeholder="Demographics"
-                      @click="onSearched"
-                  />
-                </TBaseInputGroup>
-                <div class="relative flex w-full gap-x-8">
-                  <TBaseInputGroup :label="`${t('general.published')}: ${filters.years[0]} - ${filters.years[1]}`">
-                    <div class="pb-6">
-                      <TBaseVueSlider
-                          class="w-full"
-                          v-model="filters.years"
-                          :min="mangasYearsMinMax[0]"
-                          :max="mangasYearsMinMax[1]"
-                          :merge="1"
-                          :tooltips="false"
-                      ></TBaseVueSlider>
-                    </div>
-                  </TBaseInputGroup>
-
-                  <TBaseInputGroup
-                      :label="`${t('general.scores')}: ${filters.scores[0].toFixed(2)} - ${filters.scores[1].toFixed(2)}`">
-                    <div class="pb-6">
-                      <TBaseVueSlider
-                          class="w-full"
-                          v-model="filters.scores"
-                          :min="mangasScoresMinMax[0]"
-                          :max="mangasScoresMinMax[1]"
-                          :step="0.1"
-                          :merge="-1"
-                          :tooltips="false"
-                      ></TBaseVueSlider>
-                    </div>
-                  </TBaseInputGroup>
-                </div>
-                <TBaseInputGroup :label="t('general.search')">
-                  <TBaseInput placeholder="title, author, tags..." v-model="filters.searchText"
-                              @input="onSearched()"></TBaseInput>
-                </TBaseInputGroup>
-                <TBaseInputGroup :label="`${t('general.by')} ${filters.orderByField} (${filters.orderBy})`">
-                  <div role="group" aria-label="First group">
-                    <TBaseDropdown position="bottom-start" width-class="w-50">
-                      <template #activator>
-                        <TBaseButton variant="secondary">
-                          <TBaseIcon name="FunnelIcon" class="h-2 w-2"/>
-                        </TBaseButton>
-                      </template>
-
-                      <div class="">
-                        <TBaseDropdownItem class="rounded-md pt-3 hover:rounded-md">
-                          <TBaseInputGroup class="-mt-3 font-normal">
-                            <TBaseRadio
-                                id="filter_title"
-                                v-model="filters.orderByField"
-                                label="Title"
-                                size="sm"
-                                name="filter"
-                                value="canonicalTitle"
-                                @update:modelValue="onSearched()"
-                            />
-                          </TBaseInputGroup>
-                        </TBaseDropdownItem>
-                      </div>
-                      <div class="">
-                        <TBaseDropdownItem class="rounded-md pt-3 hover:rounded-md">
-                          <TBaseInputGroup class="-mt-3 font-normal">
-                            <TBaseRadio
-                                id="filter_score"
-                                v-model="filters.orderByField"
-                                label="Score"
-                                size="sm"
-                                name="filter"
-                                value="score"
-                                @update:modelValue="onSearched()"
-                            />
-                          </TBaseInputGroup>
-                        </TBaseDropdownItem>
-                      </div>
-                      <div class="">
-                        <TBaseDropdownItem class="rounded-md pt-3 hover:rounded-md">
-                          <TBaseInputGroup class="-mt-3 font-normal">
-                            <TBaseRadio
-                                id="filter_publish_date"
-                                v-model="filters.orderByField"
-                                label="Publication Year"
-                                size="sm"
-                                name="filter"
-                                value="startYear"
-                                @update:modelValue="onSearched()"
-                            />
-                          </TBaseInputGroup>
-                        </TBaseDropdownItem>
-                      </div>
-                    </TBaseDropdown>
-                    <TBaseButton class="ml-1" variant="secondary" @click.prevent="sortData">
-                      <TBaseIcon v-if="getSearchOrderBy" name="BarsArrowUpIcon" class="h-5"/>
-                      <TBaseIcon v-else name="BarsArrowDownIcon" class="h-5"/>
-                    </TBaseButton>
-                  </div>
-                </TBaseInputGroup>
-              </TBaseFilterWrapper>
-            </PopoverPanel>
-          </transition>
-        </Popover>
+          </div>
+        </div>
       </div>
     </div>
 
+    <!-- Tab 0: 书库（全部漫画网格） -->
     <div v-if="tabs[0].current">
+      <div v-if="filteredMangas.length > 0" class="flex">
+        <div class="grow">
+          <TBaseGrid id="mangas" :key="gridKey">
+            <TBasePosterCard v-for="(manga) in filteredMangas" :key="manga.id"
+                             :id="`manga-${(manga.canonicalTitle || '#')[0].toUpperCase()}`"
+                             :to="helpers.getMangaRouterTo(manga)"
+                             :title="manga.canonicalTitle"
+                             :image="helpers.getMangaCover(manga.id, 240,360, 'cover', manga.state)"
+                             :progress="manga.readProgress"
+                             :tags="manga.genres"
+                             :state="parseInt(manga.state)"
+                             :contentLoading="parseInt(manga.state) === 1"
+                             variant="primary"
+            >
+            </TBasePosterCard>
+          </TBaseGrid>
+        </div>
+        <div
+            class="fixed right-0 top-0 m-2 flex h-screen flex-col items-center justify-center space-y-1 text-accent-500
+            dark:text-darkAccent-400">
+          <a v-for="letter in filterAlphabet" :key="letter" @click.prevent="scrollTo(letter)" href="#"
+             class="cursor-pointer text-sm hover:text-accent-700 dark:hover:text-darkAccent-200">
+            {{ letter }}
+          </a>
+        </div>
+      </div>
+      <div v-else class="flex flex-col items-center justify-center py-24 text-center">
+        <img src="/assets/images/empty.png" alt="No result" class="mb-4 h-32 w-32 opacity-70">
+        <h3 class="mb-2 text-lg font-semibold text-main-600 dark:text-light-300">
+          {{ t('empty.title') }}
+        </h3>
+        <p class="mb-5 max-w-md text-sm text-main-400 dark:text-light-500">
+          <span v-if="filters.searchText">«{{ filters.searchText }}»</span>
+          <span v-if="filters.searchText && activeReadStatusLabel"> · </span>
+          <span v-if="activeReadStatusLabel">{{ activeReadStatusLabel }}</span>
+        </p>
+        <TBaseButton variant="primary" :rounded="true" @click="resetFilters">
+          {{ t('general.clear') }} {{ t('general.filters') }}
+        </TBaseButton>
+      </div>
+    </div>
+
+    <!-- Tab 1: 推荐 / 分组浏览 -->
+    <div v-if="tabs[1].current">
       <section class="px-8 pb-4" v-if="lastMangasRead?.length>0">
         <TBaseCarousel uID="mbr" :title="t('mangas.continue_reading')" :slides="lastMangasRead"
                        :contentLoading="storeIsLoading"/>
@@ -232,35 +230,6 @@
                        :contentLoading="storeIsLoading"/>
       </section>
     </div>
-
-    <div v-if="tabs[1].current">
-      <div class="flex">
-        <div class="grow">
-          <TBaseGrid id="mangas" :key="gridKey">
-            <TBasePosterCard v-for="(manga) in filteredMangas" :key="manga.id"
-                             :id="`manga-${manga.canonicalTitle[0].toUpperCase()}`"
-                             :to="helpers.getMangaRouterTo(manga)"
-                             :title="manga.canonicalTitle"
-                             :image="helpers.getMangaCover(manga.id, 240,360, 'cover', manga.state)"
-                             :progress="manga.readProgress"
-                             :tags="manga.genres"
-                             :state="parseInt(manga.state)"
-                             :contentLoading="parseInt(manga.state) === 1"
-                             variant="primary"
-            >
-            </TBasePosterCard>
-          </TBaseGrid>
-        </div>
-        <div
-            class="fixed right-0 top-0 m-2 flex h-screen flex-col items-center justify-center space-y-1 text-accent-500
-            dark:text-darkAccent-400">
-          <a v-for="letter in filterAlphabet" :key="letter" @click.prevent="scrollTo(letter)" href="#"
-             class="cursor-pointer text-sm hover:text-accent-700 dark:hover:text-darkAccent-200">
-            {{ letter }}
-          </a>
-        </div>
-      </div>
-    </div>
   </div>
   <div class="block h-12"></div>
 
@@ -269,38 +238,46 @@
 import { useTranslation } from 'i18next-vue'
 import { useMangaStore } from '@/stores/mangasStore'
 import { useStatStore } from '@/stores/statsStore'
+import * as heroIcons from '@heroicons/vue/24/solid'
 import helpers from '@/stores/utils'
-import { Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { itemPubDemographics, itemGenres } from '@/global'
 import { pageTitle } from '@/global.js'
 
 export default {
   name: 'Mangas',
-  components: {
-    Popover,
-    PopoverButton,
-    PopoverPanel
-  },
   setup () {
     const { t } = useTranslation()
 
     const tabs = ref([
-      { index: 0, name: t('mangas.recommended'), href: '#', current: true },
-      { index: 1, name: t('mangas.library'), href: '#', current: false }
+      { index: 0, name: t('mangas.library'), href: '#', current: true },
+      { index: 1, name: t('mangas.recommended'), href: '#', current: false }
     ])
 
     const filters = reactive({
       orderBy: 'asc',
       orderByField: 'canonicalTitle',
-      searchText: null,
-      yearsMarks: [],
+      searchText: '',
       years: [],
-      scores: [],
-      types: [],
-      genres: []
+      genres: [],
+      readStatus: 'all'
     })
     const isLoaded = ref(false)
+    const showMoreFilters = ref(false)
+
+    const readStatusOptions = [
+      { value: 'all', label: 'mangas.read_status_all' },
+      { value: 'unread', label: 'mangas.read_status_unread' },
+      { value: 'reading', label: 'mangas.read_status_reading' },
+      { value: 'completed', label: 'mangas.read_status_completed' }
+    ]
+
+    const sortOptions = [
+      { value: 'canonicalTitle', label: 'mangas.sort_title' },
+      { value: 'createdAt', label: 'mangas.sort_added' },
+      { value: 'lastRead', label: 'mangas.sort_read' },
+      { value: 'startYear', label: 'mangas.sort_year' }
+    ]
+
     // #region new pinia implementation
     const statsStore = useStatStore()
     const stats = computed(() => statsStore.getStats)
@@ -312,19 +289,45 @@ export default {
     const lastPublishedMangas = computed(() => mangasStore.getLastPublishedMangas)
     const mangaCount = computed(() => mangasStore.getMangaCount)
     const mangasYearsMinMax = computed(() => mangasStore.getYearsMinMAX)
-    const mangasYears = computed(() => mangasStore.getYears)
-    const mangasScoresMinMax = computed(() => mangasStore.getScoresMinMAX)
-    const mangasScores = computed(() => mangasStore.getScores)
+    const availableGenres = computed(() => mangasStore.getAvailableGenres)
+
+    const hasYearRange = computed(() => {
+      return Array.isArray(mangasYearsMinMax.value) &&
+        mangasYearsMinMax.value.length === 2 &&
+        mangasYearsMinMax.value.every(y => Number.isFinite(Number(y))) &&
+        Number(mangasYearsMinMax.value[0]) < Number(mangasYearsMinMax.value[1])
+    })
+
+    // 同步年份筛选的初始值（null 会触发 @vueform/slider 报错，只能用空数组或 [min,max]）
+    function syncYearsFilter () {
+      filters.years = hasYearRange.value ? [...mangasYearsMinMax.value] : []
+    }
+
+    const hasExtraFilters = computed(() => availableGenres.value.length > 0)
+    const hasFiltersSection = computed(() => hasExtraFilters.value || activeExtraFilterCount.value > 0)
+
+    const activeExtraFilterCount = computed(() => {
+      return filters.genres.length + (hasYearRange.value && yearsFilterActive.value ? 1 : 0)
+    })
+
+    const yearsFilterActive = computed(() => {
+      if (!hasYearRange.value) return false
+      return Number(filters.years[0]) !== Number(mangasYearsMinMax.value[0]) ||
+        Number(filters.years[1]) !== Number(mangasYearsMinMax.value[1])
+    })
+
+    const activeReadStatusLabel = computed(() => {
+      if (filters.readStatus === 'all') return ''
+      const option = readStatusOptions.find(o => o.value === filters.readStatus)
+      return option ? t(option.label) : ''
+    })
 
     const topMangasByGenre = computed(() => {
-      const mangaStore = useMangaStore()
-      return mangaStore.getMangasByGenre(preferredGenres.value.name)
+      if (!preferredGenres.value) return []
+      return mangasStore.getMangasByGenre(preferredGenres.value.name)
     })
 
-    const filteredMangas = computed(() => {
-      const mangaStore = useMangaStore()
-      return mangaStore.getMangasFiltered(filters)
-    })
+    const filteredMangas = computed(() => mangasStore.getMangasFiltered(filters))
     // #endregion
 
     const gridKey = ref(0)
@@ -342,7 +345,7 @@ export default {
     const filterAlphabet = computed(() => {
       const letters = filteredMangas.value.map((m) => {
         if (m.canonicalTitle && m.canonicalTitle.length > 0) {
-          const firstLetter = m?.canonicalTitle[0].toUpperCase() || ''
+          const firstLetter = m.canonicalTitle[0].toUpperCase() || ''
           if (firstLetter.match(/[a-z]/i)) {
             return firstLetter
           } else {
@@ -353,17 +356,18 @@ export default {
         }
       })
       // remove duplicates
-      const uniqueLetters = [...new Set(letters)]
+      const uniqueLetters = [...new Set(letters)].filter(Boolean)
       // sort alphabetically
       uniqueLetters.sort((a, b) => a.localeCompare(b))
       return uniqueLetters
     })
 
     const preferredGenres = computed(() => {
-      return stats.value.genres[0]
+      return stats.value.genres?.[0]
     })
 
     function toggleTabs (tabNumber) {
+      if (tabNumber === openTab.value) return
       tabs.value[openTab.value].current = false
       tabs.value[tabNumber].current = true
       openTab.value = tabNumber
@@ -392,18 +396,45 @@ export default {
       onSearched()
     }
 
-    function clearFilter () {
-      filters.orderBy = 'desc'
-      filters.orderByField = 'canonicalTitle'
-      filters.searchText = null
-      filters.yearsMarks = []
-      filters.types = []
-      filters.genres = []
+    function setReadStatus (status) {
+      filters.readStatus = status
+      onSearched()
+    }
 
-      filters.years = mangasYearsMinMax.value
-      filters.scores = mangasScoresMinMax.value
-      filters.yearsMarks = [filters.years[0], filters.years[1]]
-      sortData()
+    function toggleGenre (genre) {
+      const index = filters.genres.indexOf(genre)
+      if (index === -1) {
+        filters.genres.push(genre)
+      } else {
+        filters.genres.splice(index, 1)
+      }
+      onSearched()
+    }
+
+    function clearSearch () {
+      filters.searchText = ''
+      onSearched()
+    }
+
+    function clearGenresAndYears () {
+      filters.genres = []
+      syncYearsFilter()
+      onSearched()
+    }
+
+    function resetFilters () {
+      filters.searchText = ''
+      filters.genres = []
+      filters.readStatus = 'all'
+      filters.orderByField = 'canonicalTitle'
+      filters.orderBy = 'asc'
+      syncYearsFilter()
+      onSearched()
+    }
+
+    // 兼容旧调用
+    function clearFilter () {
+      resetFilters()
     }
 
     onMounted(() => {
@@ -411,8 +442,7 @@ export default {
       mangasStore.fetchMangas().then(() => {
         document.title = 'Mangas - Teemii'
         pageTitle.value = 'Collection - ' + mangaCount.value + ' mangas'
-        clearFilter()
-        // set is loaded after 300 ms
+        syncYearsFilter()
         setTimeout(() => {
           isLoaded.value = true
         }, 100)
@@ -422,6 +452,7 @@ export default {
     // expose
     return {
       t,
+      heroIcons,
       // pinia
       storeIsLoading,
       lastMangasRead,
@@ -429,20 +460,29 @@ export default {
       lastPublishedMangas,
       mangaCount,
       mangasYearsMinMax,
-      mangasYears,
-      mangasScoresMinMax,
-      mangasScores,
+      availableGenres,
       filteredMangas,
-      // ..
+      // filters
+      filters,
+      readStatusOptions,
+      sortOptions,
+      hasExtraFilters,
+      hasFiltersSection,
+      hasYearRange,
+      activeExtraFilterCount,
+      activeReadStatusLabel,
+      showMoreFilters,
+      setReadStatus,
+      toggleGenre,
+      clearSearch,
+      clearGenresAndYears,
+      resetFilters,
       clearFilter,
       sortData,
       getSearchOrderBy,
       getSearchOrderName,
-      itemPubDemographics,
-      itemGenres,
       gridKey,
       onSearched,
-      filters,
       topMangasByGenre,
       preferredGenres,
       topUnreadMangas,

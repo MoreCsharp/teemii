@@ -9,7 +9,8 @@
     "backend_loading": "加载中...",
     "backend_running": "后端运行中",
     "backend_stopped": "后端已停止",
-    "library": "目录"
+    "library": "目录",
+    "toggle_theme": "切换主题"
   },
   "general": {
     "search": "搜索",
@@ -96,12 +97,23 @@
     "recently_added": "最近添加",
     "recently_published": "最近发布",
     "top_mangas_in": "热门漫画",
-    "top_unread": "未读热门"
+    "top_unread": "未读热门",
+    "read_status_all": "全部",
+    "read_status_unread": "未读",
+    "read_status_reading": "在读",
+    "read_status_completed": "已读完",
+    "sort_title": "标题",
+    "sort_added": "添加时间",
+    "sort_read": "最近阅读",
+    "sort_year": "年份",
+    "search_placeholder": "搜索漫画标题…"
   },
   "empty": {
     "title": "这里有点空荡荡的！",
-    "subtitle": "看起来你的漫画收藏是空的。别担心，我在这里来帮助你。\n只需点击 '搜索漫画' 按钮开始。 📚✨。",
-    "no_chapters": "Teemii 没有找到任何章节！"
+    "subtitle": "看起来你的漫画收藏是空的。前往「目录」页添加漫画目录，即可开始扫描本地文件。 📚✨",
+    "no_chapters": "Teemii 没有找到任何章节！",
+    "home_title": "还没有漫画",
+    "home_subtitle": "到「目录」页添加漫画目录，Teemii 会就地扫描其中的压缩包与图片文件夹。"
   },
   "activity": {
     "jobs": "任务",
@@ -164,7 +176,9 @@
     "edit_description": "简介",
     "edit_list_hint": "多个值用逗号分隔",
     "edit_saved": "已保存",
-    "edit_failed": "保存失败"
+    "edit_failed": "保存失败",
+    "sort_asc": "升序",
+    "sort_desc": "降序"
   },
   "settings": {
     "security": "安全性",
@@ -228,7 +242,7 @@
     "directories": "扫描目录",
     "add_directory": "添加要扫描的目录",
     "path_hint_short": "就地读取，不复制不解压",
-    "path_hint": "Teemii 会递归扫描该目录下的 .cbz / .cbr 压缩包，就地读取内容，不复制文件也不解压落盘。",
+    "path_hint": "Teemii 会递归扫描该目录下的 .cbz / .cbr / .zip / .rar / .7z / .cb7 压缩包与纯图片文件夹，就地读取内容，不复制文件也不解压落盘。",
     "add": "添加",
     "added": "已添加目录：{{path}}",
     "add_failed": "添加目录失败",
@@ -275,6 +289,30 @@
     "archive_empty": "没有匹配的归档",
     "page_info": "第 {{page}} / {{totalPages}} 页，共 {{totalItems}} 条",
     "prev_page": "上一页",
-    "next_page": "下一页"
+    "next_page": "下一页",
+    "browse": "浏览…",
+    "browse_title": "选择目录",
+    "browse_up": "返回上一级",
+    "browse_empty": "此目录下没有子目录",
+    "browse_select_current": "选择当前目录",
+    "browse_loading": "加载中…",
+    "browse_failed": "读取目录失败",
+    "add_and_scan": "添加并扫描",
+    "scanning_progress": "扫描中…",
+    "rebuilding_progress": "重建封面中…"
+  },
+  "reader": {
+    "back_to_manga": "返回详情",
+    "first_page": "回到首页",
+    "mode_single": "单页",
+    "mode_double": "双页",
+    "mode_long_strip": "长条",
+    "fit_height": "适应高度",
+    "fit_width": "适应宽度",
+    "fit_both": "适应屏幕",
+    "direction_ltr": "从左到右",
+    "direction_rtl": "从右到左",
+    "fullscreen": "全屏",
+    "tooltip_rating": "我的评分"
   }
 }

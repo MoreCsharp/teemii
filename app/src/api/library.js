@@ -270,6 +270,11 @@ export default {
     return await postWithRetry('/api/v1/library/scan', payload, 1)
   },
 
+  async browseDirs (path = '') {
+    const qs = path ? `?path=${encodeURIComponent(path)}` : ''
+    return await fetchWithRetry(`/api/v1/library/browse-dirs${qs}`, false)
+  },
+
   async getScanStatus (params = {}) {
     const query = new URLSearchParams()
     Object.entries(params || {}).forEach(([key, value]) => {

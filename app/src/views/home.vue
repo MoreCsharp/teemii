@@ -35,10 +35,8 @@
     <div class="flex h-screen flex-col items-center justify-center">
       <div class="text-center">
         <img src="/assets/images/empty.png" alt="Empty Shelf" class="mx-auto mb-6 h-52 w-52">
-        <h1 class="mb-4 text-2xl font-semibold text-main-800 dark:text-white">It's a Bit Empty Here!</h1>
-        <p class="mb-6 text-main-600 dark:text-darkLight-50"> It seems like your manga collection is empty. Don't worry,
-          I'm here to help you.
-          <br> Add a folder on the Library page and Teemii will scan it for cbz / cbr archives. 📚✨</p>
+        <h1 class="mb-4 text-2xl font-semibold text-main-800 dark:text-white">{{ t('empty.home_title') }}</h1>
+        <p class="mb-6 whitespace-pre-line text-main-600 dark:text-darkLight-50">{{ t('empty.home_subtitle') }}</p>
         <router-link to="/library"
                      class="inline-block rounded-md bg-accent-500 px-6 py-3 text-lg text-white dark:bg-darkAccent-500">
           {{ t('navigation.library') }}
@@ -282,8 +280,8 @@ export default {
           callbacks: {
             labelColor: function (context) {
               return {
-                borderColor: UserInterfaceStore.isDark ? '#fff' : '#584e64',
-                backgroundColor: UserInterfaceStore.isDark ? '#fff' : '#584e64',
+                borderColor: UserInterfaceStore.isDarkTheme ? '#fff' : '#584e64',
+                backgroundColor: UserInterfaceStore.isDarkTheme ? '#fff' : '#584e64',
                 borderWidth: 1
               }
             }
@@ -295,7 +293,7 @@ export default {
           align: 'start',
           textAlign: 'center',
           labels: {
-            color: UserInterfaceStore.isDark ? '#fff' : '#584e64'
+            color: UserInterfaceStore.isDarkTheme ? '#fff' : '#584e64'
           }
         }
       },

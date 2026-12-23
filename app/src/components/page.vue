@@ -1,7 +1,5 @@
 <template>
-  <img v-show="lazyLoad" src="/assets/images/404.png" :data-src="source" alt="page" :class="classDesc" :id="index"
-       :loading="loading" v-bind="$attrs">
-  <img v-show="!lazyLoad" :src="source" alt="page" :class="classDesc" :id="index"
+  <img :src="source" alt="page" :class="classDesc" :id="index"
        :loading="loading" v-bind="$attrs">
 </template>
 
@@ -23,6 +21,7 @@ export default {
     classDesc: {
       type: String
     },
+    // kept for backwards compatibility with existing call sites
     lazyLoad: {
       type: Boolean,
       default: false

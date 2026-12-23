@@ -132,17 +132,134 @@ async function removeRoot (id, { purge = false } = {}) {
   const row = await orm.sourceRoot.findByPk(id)
   if (!row) throw new Error('扫描目录不存在')
 
+  const states = await orm.archiveState.findAll({ where: { rootPath: row.path } })
+  const statePaths = states.map(s => s.path).filter(Boolean)
+
   if (purge) {
-    // 彻底清除该目录下的归档登记与页记录
-    const states = await orm.archiveState.findAll({ where: { rootPath: row.path } })
-    for (const s of states) {
-      await orm.file.destroy({ where: { archivePath: s.path } })
-      await orm.chapter.destroy({ where: { mangaId: s.mangaId } })
+    // 彻底清除该目录下的归档登记、页记录，并清理由此产生的孤儿章节/漫画
+    if (statePaths.length) {
+      const pages = await orm.file.findAll({
+        attributes: ['chapterId', 'mangaId'],
+        where: { archivePath: statePaths },
+        raw: true
+      })
+      const chapterIds = [...new Set(pages.map(p => p.chapterId).filter(Boolean))]
+      const mangaIds = [...new Set(pages.map(p => p.mangaId).filter(Boolean))]
+
+      // 只删属于被移除目录的页，避免同一部漫画分散在多个目录时误删其它目录的章节
+      await orm.file.destroy({ where: { archivePath: statePaths } })
+
+      for (const chapterId of chapterIds) {
+        /* eslint-disable no-await-in-loop */
+        const left = await orm.file.count({ where: { chapterId } })
+        if (left === 0) {
+          await orm.chapter.destroy({ where: { id: chapterId } })
+          await removeFileQuietly(path.join(configManager.get('storagePath') || '', 'chapter-covers', `${chapterId}.webp`))
+        }
+        /* eslint-enable no-await-in-loop */
+      }
+
+      for (const mangaId of mangaIds) {
+        /* eslint-disable no-await-in-loop */
+        const leftChapters = await orm.chapter.count({ where: { mangaId } })
+        if (leftChapters === 0) {
+          await orm.manga.destroy({ where: { id: mangaId } })
+          for (const dir of ['covers', 'posters', 'banners']) {
+            await removeFileQuietly(path.join(configManager.get('storagePath') || '', dir, `${mangaId}.webp`))
+          }
+        } else {
+          await refreshChapterCount(mangaId)
+        }
+        /* eslint-enable no-await-in-loop */
+      }
     }
+
     await orm.archiveState.destroy({ where: { rootPath: row.path } })
+    await row.destroy()
+    logger.info(`本地库: 已移除扫描目录并清理索引 ${row.path}`)
+    return true
+  }
+
+  // 仅移除目录：保留阅读进度等数据，但立刻从书架/首页隐藏
+  if (statePaths.length) {
+    await orm.archiveState.update(
+      { status: 'missing', note: '扫描目录已移除', scannedAt: new Date() },
+      { where: { rootPath: row.path } }
+    )
+    await orm.file.update({ isMissing: true }, { where: { archivePath: statePaths } })
+    for (const state of states) {
+      /* eslint-disable no-await-in-loop */
+      await syncChaptersForArchive(state, { missing: true })
+      /* eslint-enable no-await-in-loop */
+    }
   }
   await row.destroy()
+  logger.info(`本地库: 已移除扫描目录（保留数据） ${row.path}`)
   return true
+}
+
+/** 静默删除缓存图，失败忽略 */
+async function removeFileQuietly (filePath) {
+  if (!filePath) return
+  try {
+    await fs.rm(filePath, { force: true })
+  } catch (e) {
+    logger.warn(`本地库: 清理缓存图失败 ${filePath}: ${e.message}`)
+  }
+}
+
+/** 自然序比较（数字按数值大小） */
+function naturalCompare (a, b) {
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })
+}
+
+/**
+ * 浏览服务器上的目录（供前端选择扫描目录）。
+ * @param {string} dirPath 默认 '/'
+ * @returns {Promise<{current: string, parent: string|null, directories: Array<{name: string, path: string}>}>}
+ */
+async function browseDirectories (dirPath) {
+  const abs = path.resolve(dirPath || '/')
+
+  let st
+  try {
+    st = await fs.stat(abs)
+  } catch (e) {
+    throw new Error(`目录不存在: ${abs}`)
+  }
+  if (!st.isDirectory()) throw new Error(`不是目录: ${abs}`)
+
+  let entries
+  try {
+    entries = await fs.readdir(abs, { withFileTypes: true })
+  } catch (e) {
+    throw new Error(`无法读取目录: ${abs} (${e.code || e.message})`)
+  }
+
+  const directories = []
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue
+    let isDir = entry.isDirectory()
+    if (!isDir && entry.isSymbolicLink()) {
+      /* eslint-disable no-await-in-loop */
+      const lst = await fs.stat(path.join(abs, entry.name)).catch(() => null)
+      /* eslint-enable no-await-in-loop */
+      isDir = !!(lst && lst.isDirectory())
+    }
+    if (!isDir) continue
+    const child = path.join(abs, entry.name)
+    try {
+      await fs.access(child, fsSync.constants.R_OK | fsSync.constants.X_OK)
+    } catch (e) {
+      continue // 权限不足，跳过
+    }
+    directories.push({ name: entry.name, path: child })
+  }
+
+  directories.sort((a, b) => naturalCompare(a.name, b.name))
+
+  const parent = abs === path.dirname(abs) ? null : path.dirname(abs)
+  return { current: abs, parent, directories }
 }
 
 // ------------------------------------------------------------------ 目录遍历
@@ -710,7 +827,7 @@ async function syncChaptersForArchive (state, { missing }) {
 async function scanRoot (rootPath, { force = false } = {}) {
   const started = Date.now()
   const wasRunning = running
-  running = { mode: 'scan', startedAt: new Date().toISOString(), rootPath }
+  running = { mode: 'scan', startedAt: new Date().toISOString(), rootPath, total: 0, done: 0 }
   try {
     return await doScanRoot(rootPath, started, { force })
   } finally {
@@ -721,6 +838,19 @@ async function scanRoot (rootPath, { force = false } = {}) {
 async function doScanRoot (rootPath, started, { force = false } = {}) {
   const archives = await walkArchives(rootPath)
   logger.info(`本地库: 扫描 ${rootPath}，发现 ${archives.length} 个归档/图片目录`)
+
+  if (running && running.mode === 'scan' && running.rootPath === rootPath) {
+    running.total = archives.length
+    running.done = 0
+  } else {
+    running = {
+      mode: 'scan',
+      startedAt: new Date(started || Date.now()).toISOString(),
+      rootPath,
+      total: archives.length,
+      done: 0
+    }
+  }
 
   const result = { rootPath, total: archives.length, imported: 0, skipped: 0, failed: 0, missing: 0, pages: 0 }
 
@@ -735,6 +865,7 @@ async function doScanRoot (rootPath, started, { force = false } = {}) {
       logger.error(`本地库: 处理 ${file.path} 出错: ${e.message}`)
       result.failed++
     }
+    if (running && running.mode === 'scan') running.done++
   }
 
   // 消失的归档：隐藏但保留数据（同时把只属于它的章节标 isDeleted，重算 chapterCount）
@@ -928,6 +1059,7 @@ module.exports = {
   setRoot,
   removeRoot,
   walkArchives,
+  browseDirectories,
   processArchive,
   scanRoot,
   scanAll,

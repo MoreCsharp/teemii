@@ -5,6 +5,49 @@ import helpers from '@/stores/utils'
 
 const TTL = 1000 * 60 * 60 // 1 hour
 
+// 空值安全的排序辅助：标题走自然序，日期缺省视为 0，年份缺省排在最后
+function toTimestamp (value) {
+  if (!value) return 0
+  const time = new Date(value).getTime()
+  return Number.isFinite(time) ? time : 0
+}
+
+function toYear (value) {
+  const year = Number(value)
+  return Number.isFinite(year) && String(value ?? '').trim() !== '' ? year : null
+}
+
+function sortMangasByField (mangas, orderByField = 'canonicalTitle', orderBy = 'asc') {
+  const direction = orderBy === 'desc' ? -1 : 1
+  const list = [...mangas]
+  const compareText = (a, b) => String(a || '').localeCompare(String(b || ''), undefined, { numeric: true, sensitivity: 'base' })
+
+  return list.sort((a, b) => {
+    if (orderByField === 'createdAt' || orderByField === 'lastRead') {
+      return (toTimestamp(a[orderByField]) - toTimestamp(b[orderByField])) * direction
+    }
+    if (orderByField === 'startYear') {
+      const yearA = toYear(a.startYear)
+      const yearB = toYear(b.startYear)
+      // 没有年份的漫画永远排在末尾，不随升降序翻转
+      if (yearA === null && yearB === null) return 0
+      if (yearA === null) return 1
+      if (yearB === null) return -1
+      return (yearA - yearB) * direction
+    }
+    if (orderByField === 'canonicalTitle') {
+      return compareText(a.canonicalTitle, b.canonicalTitle) * direction
+    }
+    const valueA = a[orderByField]
+    const valueB = b[orderByField]
+    if (valueA == null && valueB == null) return 0
+    if (valueA == null) return 1
+    if (valueB == null) return -1
+    if (typeof valueA === 'number' && typeof valueB === 'number') return (valueA - valueB) * direction
+    return compareText(valueA, valueB) * direction
+  })
+}
+
 /**
  * @typedef mangaStore
  * @type { actions | getters | state | import('pinia').Store }
@@ -62,27 +105,50 @@ export const useMangaStore = defineStore('manga', {
     getMangasTopRead: (state) => {
       return state.mangasTopRead
     },
-    getMangasFiltered: (state) => (filters) => {
+    getMangasFiltered: (state) => (filters = {}) => {
+      const readStatus = filters.readStatus || 'all'
+      const matchesReadStatus = (manga) => {
+        const progress = Number(manga.readProgress) || 0
+        const readed = Boolean(manga.readed)
+        if (readStatus === 'unread') return progress <= 0 && !readed
+        if (readStatus === 'completed') return readed || progress >= 100
+        if (readStatus === 'reading') return progress > 0 && progress < 100 && !readed
+        return true
+      }
+      // 年份区间只在两端都是有限数字、且漫画自身有 startYear 时才参与过滤
+      const validYearRange = Array.isArray(filters.years) &&
+        filters.years.length === 2 &&
+        filters.years.every(y => y !== null && y !== '' && Number.isFinite(Number(y)))
+      const minYear = validYearRange ? Number(filters.years[0]) : null
+      const maxYear = validYearRange ? Number(filters.years[1]) : null
+
       const filteredMangas = state.mangas.filter(manga => {
         let isFiltered = true
         if (filters.searchText?.trim().length > 0) {
           isFiltered &&= helpers.filterBySearchText(manga, filters.searchText)
         }
-        if (filters.years?.length === 2) {
-          isFiltered &&= helpers.filterByYears(manga, filters.years)
-        }
-        if (filters.scores?.length === 2) {
-          isFiltered &&= helpers.filterByScores(manga, filters.scores)
+        if (validYearRange && manga.startYear !== null && manga.startYear !== undefined && manga.startYear !== '') {
+          const year = Number(manga.startYear)
+          isFiltered &&= Number.isFinite(year) && year >= minYear && year <= maxYear
         }
         if (filters.genres?.length > 0) {
           isFiltered &&= helpers.filterByGenres(manga, filters.genres)
         }
-        if (filters.types?.length > 0 && filters.types !== 'ALL') {
-          isFiltered &&= helpers.filterByTypes(manga, filters.types)
+        if (readStatus !== 'all') {
+          isFiltered &&= matchesReadStatus(manga)
         }
         return isFiltered
       })
-      return helpers.sortMangas(filteredMangas, filters.orderByField, filters.orderBy)
+      return sortMangasByField(filteredMangas, filters.orderByField, filters.orderBy)
+    },
+    getAvailableGenres: (state) => {
+      const genres = new Set()
+      state.mangas.forEach(manga => {
+        (manga.genres || []).forEach(genre => {
+          if (typeof genre === 'string' && genre.trim()) genres.add(genre.trim())
+        })
+      })
+      return [...genres].sort((a, b) => a.localeCompare(b))
     },
     getScores: (state) => {
       return state.scores
@@ -271,21 +337,27 @@ export const useMangaStore = defineStore('manga', {
             parseInt(manga.endYear, 10)
           ])
           const validYears = years.filter(year => !isNaN(year))
-          const minYear = Math.min(...validYears)
-          const maxYear = Math.max(...validYears)
-          this.yearsMinMax = [minYear, maxYear]
-          this.years = [...new Set(validYears)].sort((a, b) => a - b)
+          if (validYears.length === 0) {
+            this.yearsMinMax = []
+            this.years = []
+          } else {
+            this.yearsMinMax = [Math.min(...validYears), Math.max(...validYears)]
+            this.years = [...new Set(validYears)].sort((a, b) => a - b)
+          }
 
           // get scores
           const scores = [...res.body].flatMap(manga => [
             Number(manga.score)
           ])
 
-          const validScores = scores.filter(score => !isNaN(score))
-          const minScore = Math.min(...validScores) || 0
-          const maxScore = Math.max(...validScores) || 10
-          this.scoresMinMax = [minScore, maxScore]
-          this.scores = [...new Set(validScores)].sort((a, b) => a - b)
+          const validScores = scores.filter(score => Number.isFinite(score))
+          if (validScores.length === 0) {
+            this.scoresMinMax = [0, 10]
+            this.scores = []
+          } else {
+            this.scoresMinMax = [Math.min(...validScores), Math.max(...validScores)]
+            this.scores = [...new Set(validScores)].sort((a, b) => a - b)
+          }
         } else {
           logger.warn('API call succeeded but returned failure: ', res)
         }

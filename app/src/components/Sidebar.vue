@@ -29,15 +29,22 @@
           </ul>
         </nav>
 
-        <div class="absolute bottom-12 flex-1">
-        <span
-            :class="[isConnected ? 'tooltip-accent' : 'tooltip-error', 'tooltip tooltip-right relative flex h-2 w-2 cursor-pointer']"
-            :data-tip="statusText">
-          <span v-show="eventReceived"
-                :class="[isConnected ? 'bg-green-400' : 'bg-red-400', 'absolute inline-flex h-full w-full animate-ping rounded-full opacity-75']"></span>
+        <div class="absolute bottom-12 flex flex-col items-center gap-4">
+          <button type="button"
+                  class="tooltip tooltip-right rounded-full p-1.5 text-light-500 transition-colors hover:bg-main-800 hover:text-light-100 dark:text-darkAccent-300 dark:hover:bg-darkMain-700 dark:hover:text-darkAccent-100"
+                  :data-tip="t('navigation.toggle_theme')"
+                  :aria-label="t('navigation.toggle_theme')"
+                  @click="uiStore.toggleDark()">
+            <component :is="uiStore.isDarkTheme ? iconoir['SunLight'] : iconoir['MoonSat']" class="h-5 w-5"/>
+          </button>
           <span
-              :class="[isConnected ? 'bg-green-500' : 'bg-red-500', 'relative inline-flex h-2 w-2 rounded-full']"></span>
-        </span>
+              :class="[isConnected ? 'tooltip-accent' : 'tooltip-error', 'tooltip tooltip-right relative flex h-2 w-2 cursor-pointer']"
+              :data-tip="statusText">
+            <span v-show="eventReceived"
+                  :class="[isConnected ? 'bg-green-400' : 'bg-red-400', 'absolute inline-flex h-full w-full animate-ping rounded-full opacity-75']"></span>
+            <span
+                :class="[isConnected ? 'bg-green-500' : 'bg-red-500', 'relative inline-flex h-2 w-2 rounded-full']"></span>
+          </span>
         </div>
       </div>
     </div>
@@ -101,6 +108,15 @@
               </ul>
             </nav>
           </div>
+          <div class="mt-2 flex shrink-0 items-center justify-between border-t border-light-500/40 px-4 pt-3">
+            <span class="text-xs font-medium text-main-200">{{ t('navigation.toggle_theme') }}</span>
+            <button type="button"
+                    class="rounded-full p-2 text-main-100 transition-colors hover:bg-main-800 hover:text-white"
+                    :aria-label="t('navigation.toggle_theme')"
+                    @click="uiStore.toggleDark()">
+              <component :is="uiStore.isDarkTheme ? iconoir['SunLight'] : iconoir['MoonSat']" class="h-5 w-5"/>
+            </button>
+          </div>
         </div>
       </TransitionChild>
       <div class="w-14 shrink-0" aria-hidden="true">
@@ -126,6 +142,7 @@ import { useRouter } from 'vue-router'
 import * as heroIcons from '@heroicons/vue/24/outline'
 import { useSocketStore } from '@/stores/socketsStore'
 import { useMangaStore } from '@/stores/mangasStore'
+import { useUserInterfaceStore } from '@/stores/userInterfaceStore'
 import storeHelpers from '@/stores/utils'
 import {
   XMarkIcon,
@@ -181,6 +198,7 @@ export default {
     const isConnected = computed(() => socketStore.getIsConnected)
     const eventReceived = computed(() => socketStore.getNotificationReceived)
     const mangasStore = useMangaStore()
+    const uiStore = useUserInterfaceStore()
     const manga = computed(() => mangasStore.getLastManga)
 
     const statusText = computed(() => {
@@ -227,7 +245,8 @@ export default {
       mobileMenuOpen,
       storeIsLoading,
       isConnected,
-      eventReceived
+      eventReceived,
+      uiStore
     }
   }
 }

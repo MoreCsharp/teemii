@@ -15,7 +15,7 @@
           </p>
         </div>
         <div class="flex items-center gap-3">
-          <span v-if="running" class="animate-pulse text-xs text-accent-600">{{ t('library.scanning') }}</span>
+          <span v-if="running" class="animate-pulse text-xs text-accent-600">{{ runningLabel }}</span>
           <TBaseButton variant="primary" size="sm" :rounded="true" :disabled="running" @click="scanAll">
             {{ t('library.scan_all') }}
           </TBaseButton>
@@ -48,6 +48,9 @@
                           @keyup.enter="addRoot"/>
             </TBaseInputGroup>
           </div>
+          <TBaseButton variant="secondary" :disabled="working" @click="openBrowse">
+            {{ t('library.browse') }}
+          </TBaseButton>
           <TBaseButton variant="primary" :disabled="!newPath || working" @click="addRoot">
             {{ t('library.add') }}
           </TBaseButton>
@@ -174,6 +177,60 @@
       </div>
     </div>
 
+    <!-- 服务端目录浏览弹窗 -->
+    <TBaseModal :show="browseModal.open" size="md" @close="closeBrowseModal">
+      <template #header>
+        <div class="flex w-full items-center justify-between">
+          <h3 class="text-sm font-medium uppercase tracking-widest text-main-400 dark:text-darkLight-50">
+            {{ t('library.browse_title') }}
+          </h3>
+          <component :is="heroIcons['XMarkIcon']"
+                     class="h-6 w-6 cursor-pointer text-main-500 dark:text-darkAccent-400"
+                     @click="closeBrowseModal"/>
+        </div>
+      </template>
+      <div class="mx-6 mb-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="min-w-0 flex-1 break-all rounded bg-main-50 px-3 py-2 font-mono text-xs text-main-700 dark:bg-darkMain-700 dark:text-light-300">
+            {{ browseModal.current || '/' }}
+          </p>
+          <TBaseButton size="sm" variant="secondary" :rounded="true"
+                       :disabled="browseModal.loading || browseModal.parent === null"
+                       @click="browseTo(browseModal.parent)">
+            {{ t('library.browse_up') }}
+          </TBaseButton>
+        </div>
+
+        <div class="max-h-72 min-h-32 overflow-y-auto rounded-md border border-light-600/20 dark:border-darkMain-600/40">
+          <p v-if="browseModal.loading" class="p-4 text-center text-sm text-main-400">
+            {{ t('library.browse_loading') }}
+          </p>
+          <p v-else-if="!browseModal.directories.length" class="p-4 text-center text-sm text-main-400 dark:text-light-600">
+            {{ t('library.browse_empty') }}
+          </p>
+          <ul v-else class="divide-y divide-light-600/10 dark:divide-darkMain-700/20">
+            <li v-for="dir in browseModal.directories" :key="dir.path"
+                class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm text-main-700 hover:bg-accent-50 dark:text-light-300 dark:hover:bg-darkMain-700"
+                @click="browseTo(dir.path)">
+              <span class="min-w-0 flex-1 break-all">{{ dir.name }}</span>
+              <component :is="heroIcons['ChevronRightIcon']" class="h-4 w-4 shrink-0 text-main-400"/>
+            </li>
+          </ul>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <TBaseButton size="sm" variant="secondary" :rounded="true" @click="closeBrowseModal">
+            {{ t('library.cancel') }}
+          </TBaseButton>
+          <TBaseButton size="sm" variant="primary" :rounded="true"
+                       :disabled="browseModal.loading || !browseModal.current"
+                       @click="selectCurrentDir">
+            {{ t('library.browse_select_current') }}
+          </TBaseButton>
+        </div>
+      </div>
+    </TBaseModal>
+
     <!-- 删除目录确认弹窗：两步确认 + 选择是否清理索引 -->
     <TBaseModal :show="removeModal.open" size="sm" @close="closeRemoveModal">
       <template #header>
@@ -248,6 +305,8 @@ export default {
     const archives = ref([])
     const counts = reactive({ ready: 0, error: 0, missing: 0, total: 0 })
     const running = ref(false)
+    // 服务端 running 对象：null 或 { mode, startedAt, rootPath?, total?, done? }
+    const runningInfo = ref(null)
     const rebuilding = ref(false)
     const loading = ref(false)
 
@@ -266,6 +325,32 @@ export default {
       { label: t('library.status_error'), value: 'error' },
       { label: t('library.status_missing'), value: 'missing' }
     ])
+
+    // 目录浏览弹窗
+    const browseModal = reactive({
+      open: false,
+      loading: false,
+      current: '',
+      parent: null,
+      directories: []
+    })
+
+    const runningLabel = computed(() => {
+      const info = runningInfo.value
+      if (!info) return t('library.scanning')
+      const hasProgress = typeof info.total === 'number' && info.total > 0
+      const done = typeof info.done === 'number' ? Math.min(info.done, info.total) : 0
+      const progress = hasProgress ? ` ${done} / ${info.total}` : ''
+      if (info.mode === 'rebuild-covers') {
+        return `${t('library.rebuilding_progress')}${progress}`
+      }
+      if (info.mode === 'scan') {
+        return hasProgress
+          ? `${t('library.scanning_progress')}${progress}`
+          : t('library.scanning')
+      }
+      return t('library.scanning')
+    })
 
     // 删除确认
     const removeModal = reactive({ open: false, root: null, purge: false })
@@ -289,6 +374,7 @@ export default {
       counts.error = data.counts?.error || 0
       counts.missing = data.counts?.missing || 0
       counts.total = data.counts?.total ?? 0
+      runningInfo.value = (data.running && typeof data.running === 'object') ? data.running : null
       running.value = !!data.running
 
       if (data.pagination) {
@@ -324,15 +410,65 @@ export default {
       refresh()
     }
 
+    // ---- 目录浏览 ----
+    async function browseTo (path) {
+      browseModal.loading = true
+      const res = await apiLibrary.browseDirs(path || '')
+      browseModal.loading = false
+      if (!res.success) {
+        message.value = res.message || t('library.browse_failed')
+        return
+      }
+      const data = res.body || {}
+      browseModal.current = data.current || ''
+      browseModal.parent = data.parent === undefined ? null : data.parent
+      browseModal.directories = Array.isArray(data.directories) ? data.directories : []
+    }
+
+    async function openBrowse () {
+      browseModal.open = true
+      browseModal.current = ''
+      browseModal.parent = null
+      browseModal.directories = []
+      // 以输入框已有路径为起点，失败则回落到根
+      const start = (newPath.value || '').trim()
+      await browseTo(start)
+      if (!browseModal.current && start) await browseTo('')
+    }
+
+    function closeBrowseModal () {
+      browseModal.open = false
+      browseModal.directories = []
+    }
+
+    function selectCurrentDir () {
+      if (browseModal.current) newPath.value = browseModal.current
+      closeBrowseModal()
+    }
+
+    async function triggerScan (path) {
+      const res = await apiLibrary.triggerScan(path)
+      if (res.success) {
+        running.value = true
+        if (!pollTimer) pollTimer = setInterval(refresh, 2000)
+        await refresh()
+      } else if (res.message) {
+        message.value = res.message
+      }
+    }
+
     async function addRoot () {
       if (!newPath.value) return
+      const addedPath = newPath.value.trim()
       working.value = true
       message.value = ''
-      const res = await apiLibrary.addScanRoot(newPath.value.trim())
+      const res = await apiLibrary.addScanRoot(addedPath)
       if (res.success) {
-        message.value = t('library.added', { path: newPath.value.trim() })
+        message.value = t('library.added', { path: addedPath })
         newPath.value = ''
         await refresh()
+        // 添加成功后自动扫描该目录，免去手动再点一次扫描
+        await triggerScan(addedPath)
       } else {
         message.value = res.message || t('library.add_failed')
       }
@@ -465,6 +601,8 @@ export default {
       archives,
       counts,
       running,
+      runningInfo,
+      runningLabel,
       rebuilding,
       loading,
       newPath,
@@ -475,6 +613,12 @@ export default {
       pagination,
       statusOptions,
       removeModal,
+      browseModal,
+      openBrowse,
+      browseTo,
+      closeBrowseModal,
+      selectCurrentDir,
+      triggerScan,
       onFilterChange,
       goPage,
       addRoot,

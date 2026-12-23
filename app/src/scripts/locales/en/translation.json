@@ -9,7 +9,8 @@
     "backend_loading": "Loading...",
     "backend_running": "Backend is running",
     "backend_stopped": "Backend is stopped",
-    "library": "Library"
+    "library": "Library",
+    "toggle_theme": "Toggle theme"
   },
   "general": {
     "search": "Search",
@@ -96,12 +97,23 @@
     "recently_added": "Recently added",
     "recently_published": "Recently published",
     "top_mangas_in": "Top mangas in",
-    "top_unread": "Top unread"
+    "top_unread": "Top unread",
+    "read_status_all": "All",
+    "read_status_unread": "Unread",
+    "read_status_reading": "Reading",
+    "read_status_completed": "Completed",
+    "sort_title": "Title",
+    "sort_added": "Date added",
+    "sort_read": "Last read",
+    "sort_year": "Year",
+    "search_placeholder": "Search manga title…"
   },
   "empty": {
     "title": "It's a Bit Empty Here!",
-    "subtitle": "It seems like your manga collection is empty. Don't worry, I'm here to help you.\n Just hit that 'Search Manga' button to get started. 📚✨.",
-    "no_chapters": "Teemii didn't find any chapters!"
+    "subtitle": "It seems like your manga collection is empty. Head to the Library page and add a manga directory to get started. 📚✨",
+    "no_chapters": "Teemii didn't find any chapters!",
+    "home_title": "No manga yet",
+    "home_subtitle": "Add a manga directory on the Library page — Teemii scans archives and image folders in place."
   },
   "activity": {
     "jobs": "Jobs",
@@ -164,7 +176,9 @@
     "edit_description": "Description",
     "edit_list_hint": "Separate multiple values with commas",
     "edit_saved": "Saved",
-    "edit_failed": "Save failed"
+    "edit_failed": "Save failed",
+    "sort_asc": "Ascending",
+    "sort_desc": "Descending"
   },
   "settings": {
     "security": "Security",
@@ -228,7 +242,7 @@
     "directories": "Directories",
     "add_directory": "Add a directory to scan",
     "path_hint_short": "Read in place, no copy or extract",
-    "path_hint": "Teemii scans this directory recursively for .cbz / .cbr archives. Files are read in place — nothing is copied or extracted.",
+    "path_hint": "Teemii recursively scans the directory for .cbz / .cbr / .zip / .rar / .7z / .cb7 archives and plain image folders, reading them in place without copying or extracting to disk.",
     "add": "Add",
     "added": "Added directory: {{path}}",
     "add_failed": "Failed to add the directory",
@@ -275,6 +289,30 @@
     "archive_empty": "No matching archives",
     "page_info": "Page {{page}} / {{totalPages}}, {{totalItems}} items",
     "prev_page": "Previous",
-    "next_page": "Next"
+    "next_page": "Next",
+    "browse": "Browse…",
+    "browse_title": "Select a directory",
+    "browse_up": "Parent directory",
+    "browse_empty": "No subdirectories here",
+    "browse_select_current": "Select current directory",
+    "browse_loading": "Loading…",
+    "browse_failed": "Failed to browse directory",
+    "add_and_scan": "Add and scan",
+    "scanning_progress": "Scanning…",
+    "rebuilding_progress": "Rebuilding covers…"
+  },
+  "reader": {
+    "back_to_manga": "Back to details",
+    "first_page": "First page",
+    "mode_single": "Single page",
+    "mode_double": "Double page",
+    "mode_long_strip": "Long strip",
+    "fit_height": "Fit height",
+    "fit_width": "Fit width",
+    "fit_both": "Fit screen",
+    "direction_ltr": "Left to right",
+    "direction_rtl": "Right to left",
+    "fullscreen": "Fullscreen",
+    "tooltip_rating": "Your rating"
   }
 }

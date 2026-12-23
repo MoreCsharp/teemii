@@ -29,10 +29,10 @@
               >
               <img data-ambient :src="storeHelpers.getMangaCover(mangaId, 480, 720, 'cover')" alt="cover">
 
-              <p class="z-40 -mt-8 line-clamp-1 overflow-hidden text-center text-xs font-medium tracking-tighter
+              <p v-if="coverCaption"
+                 class="z-40 -mt-8 line-clamp-1 overflow-hidden text-center text-xs font-medium tracking-tighter
                text-light-100 shadow-main-900 text-shadow-sm dark:text-light-400">
-                {{ manga.primaryAltTitle }} - {{ manga.serialization }} {{ t('manga.published_by') }}
-                {{ formatAuthor(mangaPublisher) }}
+                {{ coverCaption }}
               </p>
             </div>
 
@@ -124,10 +124,10 @@
                     {{ formatAuthor(author) }}
                   </dd>
                 </dl>
-                <dl class="col-span-1">
+                <dl v-if="yearLabel" class="col-span-1">
                   <dt class="text-sm font-medium text-light-800 dark:text-light-500">{{ t('manga.year') }}</dt>
                   <dd class="mt-1 text-sm text-main-500 dark:text-light-400">
-                    {{ manga.startYear }} - {{ manga.endYear || manga.status }}
+                    {{ yearLabel }}
                   </dd>
                 </dl>
                 <dl class="col-span-1">
@@ -267,10 +267,20 @@
               </div>
               <div v-else>
                 <div class="mb-8 md:flex md:items-center md:justify-between">
-                  <div class="flex flex-1 justify-center px-2 lg:ml-6 lg:justify-end">
+                  <div class="flex flex-1 flex-wrap items-center justify-center gap-2 px-2 lg:ml-6 lg:justify-end">
                     <TBaseInput placeholder="Filter chapters" iconLeft="MagnifyingGlassIcon"
+                                class="min-w-0"
                                 @change="onChapterSearch()" v-model="pagination.searchTerm">
                     </TBaseInput>
+                    <button type="button"
+                            class="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-light-400 px-2.5 py-2 text-xs font-semibold
+                            text-main-600 hover:bg-accent-100 dark:bg-darkMain-500 dark:text-light-400 dark:hover:bg-darkAccent-700"
+                            :title="t(chapterSortOrder === 'asc' ? 'manga.sort_asc' : 'manga.sort_desc')"
+                            @click="toggleChapterSortOrder">
+                      <component :is="heroIcons[chapterSortOrder === 'asc' ? 'BarsArrowUpIcon' : 'BarsArrowDownIcon']"
+                                 class="h-4 w-4"/>
+                      <span>{{ t(chapterSortOrder === 'asc' ? 'manga.sort_asc' : 'manga.sort_desc') }}</span>
+                    </button>
                   </div>
                 </div>
 
@@ -282,7 +292,7 @@
                       :to="storeHelpers.getChapterRouterTo(chapter)"
                       :headerText="'c.' + chapter.chapter + (chapter.volume ? ' vol.' + chapter.volume: '')"
                       :title="chapter.titles.en || chapter.titles.fr || chapter.titles.ru"
-                      :progressCaption="chapter.pages ? (chapter.readProgress * chapter.pages / 100).toFixed(0) + ' / ' + chapter.pages + ' pages' : ((chapter.job?.progress?.value > 0) && (chapter.job?.progress?.value < 100)) ? 'Downloading ... ' + chapter.job?.progress?.value + '%' : '&nbsp;'"
+                      :progressCaption="chapter.pages ? (chapter.readProgress * chapter.pages / 100).toFixed(0) + ' / ' + chapter.pages + ' pages' : ((chapter.job?.progress?.value > 0) && (chapter.job?.progress?.value < 100)) ? 'Downloading ... ' + chapter.job?.progress?.value + '%' : ''"
                       :image="storeHelpers.getChapterCoverPage(chapter.id, chapter.state)"
                       :contentLoading="(chapter.state === 1 || chapter.state === 2)"
                       :loading="Number(chapter.job?.progress?.value)"
@@ -436,14 +446,27 @@ export default {
       e.target.src = 'https://via.placeholder.com/24x24'
     }
 
+    // 章节自然序：数值优先，其次按带数字识别的 localeCompare（兼容 前篇/后篇 等命名）
+    const chapterSortOrder = ref('asc')
+
+    function compareChapters (a, b) {
+      const na = parseFloat(a.chapter)
+      const nb = parseFloat(b.chapter)
+      if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb
+      return String(a.chapter || '').localeCompare(String(b.chapter || ''), undefined, { numeric: true })
+    }
+
+    function toggleChapterSortOrder () {
+      chapterSortOrder.value = chapterSortOrder.value === 'asc' ? 'desc' : 'asc'
+      // 切换排序后回到第 1 页
+      if (Number(pagination.currentPage) !== 1) {
+        pageChange(1)
+      }
+    }
+
     function sortedReadableChapters () {
       const list = [...(mangaChapters.value || [])]
-      list.sort((a, b) => {
-        const na = parseFloat(a.chapter)
-        const nb = parseFloat(b.chapter)
-        if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb
-        return String(a.chapter || '').localeCompare(String(b.chapter || ''), undefined, { numeric: true })
-      })
+      list.sort(compareChapters)
       // 优先可用（已就绪）的章节
       const readable = list.filter(c => c.state === 3)
       return readable.length ? readable : list
@@ -514,9 +537,10 @@ export default {
     }
 
     const chaptersPaginated = (page, perPageItems, term) => {
-      let chapters = mangaChapters.value.sort((a, b) => {
-        return a.chapter - b.chapter
-      })
+      let chapters = [...(mangaChapters.value || [])].sort(compareChapters)
+      if (chapterSortOrder.value === 'desc') {
+        chapters.reverse()
+      }
 
       // use fuse.js to search in chapters
       if (term) {
@@ -634,6 +658,31 @@ export default {
       return publishers[0] || ''
     })
 
+    // 封面下方的一行信息：只有真正有内容时才拼接，避免出现孤零零的 " - 出版商"
+    const coverCaption = computed(() => {
+      const m = manga.value || {}
+      const primaryAltTitle = String(m.primaryAltTitle || '').trim()
+      const showAltTitle = primaryAltTitle && primaryAltTitle !== String(m.canonicalTitle || '').trim()
+      const serialization = String(m.serialization || '').trim()
+      const publisher = String(mangaPublisher.value || '').trim()
+      const parts = []
+      if (showAltTitle) parts.push(primaryAltTitle)
+      if (serialization) parts.push(serialization)
+      if (publisher) {
+        parts.push(`${t('manga.published_by')} ${formatAuthor(publisher)}`)
+      }
+      return parts.join(' - ')
+    })
+
+    // 年份：只有 startYear 存在时才展示，有 endYear 或 status 才追加 " - ..."
+    const yearLabel = computed(() => {
+      const m = manga.value || {}
+      const startYear = String(m.startYear ?? '').trim()
+      if (!startYear) return ''
+      const tail = String(m.endYear ?? '').trim() || String(m.status ?? '').trim()
+      return tail ? `${startYear} - ${tail}` : startYear
+    })
+
     const formatAuthor = (author) => storeHelpers.formatAuthor(author)
 
     // ---- 编辑信息 ----
@@ -710,21 +759,21 @@ export default {
       blur: -1
     })
 
-    onMounted(() => {
-      mangasStore.fetchManga(mangaId)
-      mangasStore.fetchDiskSize(mangaId)
-      mangasStore.fetchChapters(mangaId).then(() => {
-        updatePagination()
-      })
+    onMounted(async () => {
+      await Promise.all([
+        mangasStore.fetchManga(mangaId),
+        mangasStore.fetchDiskSize(mangaId),
+        mangasStore.fetchChapters(mangaId)
+      ])
 
-      setTimeout(() => {
-        document.title = manga.value.canonicalTitle
-        pageTitle.value = manga.value.canonicalTitle
-        mangaColor.data = manga.value.color
-        mangaUserScore.value = parseFloat(manga.value.userRating)
-        ambient.value.mount()
-        isLoaded.value = true
-      }, 1000)
+      const current = manga.value || {}
+      document.title = current.canonicalTitle || 'Manga - Teemii'
+      pageTitle.value = current.canonicalTitle || ''
+      mangaColor.data = current.color
+      mangaUserScore.value = parseFloat(current.userRating) || 0
+      updatePagination()
+      ambient.value.mount()
+      isLoaded.value = true
     })
     // expose
     return {
@@ -752,6 +801,10 @@ export default {
       averageReleaseIntervalTip,
       classCover,
       mangaPublisher,
+      coverCaption,
+      yearLabel,
+      chapterSortOrder,
+      toggleChapterSortOrder,
       formatAuthor,
       editModalOpen,
       editForm,

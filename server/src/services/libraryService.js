@@ -508,6 +508,8 @@ module.exports = class libraryService {
         limit,
         offset,
         order: [[sortBy, order]],
+        // 归档已消失/目录已移除的章节不出现在首页“最新章节”
+        where: { isDeleted: false },
         include: {
           model: orm.manga,
           attributes: ['id', 'canonicalTitle', 'state', 'readProgress']
@@ -581,16 +583,19 @@ module.exports = class libraryService {
     try {
       const mangas = await orm.manga.findAll()
 
-      // 过滤掉"归档已全部从磁盘消失"的漫画：这些记录按设计保留（阅读进度/书签不丢），
-      // 但不应出现在收藏与图书馆列表里。只要还有任意一页可读就保留。
-      const [allFileRows, readableRows] = await Promise.all([
-        orm.file.findAll({ attributes: ['mangaId'], group: ['mangaId'] }),
-        orm.file.findAll({ attributes: ['mangaId'], where: { isMissing: false }, group: ['mangaId'] })
-      ])
-      const hasFiles = new Set(allFileRows.map(r => r.mangaId))
+      // 过滤掉"没有任何可读页"的漫画：这些记录按设计保留（阅读进度/书签不丢），
+      // 但不应出现在收藏与图书馆列表里。
+      // 注意：0 个文件的空壳漫画同样必须隐藏，不能用 !hasFiles.has(id) 放行，
+      // 否则移除扫描目录 / 清理索引后残留的漫画会留在书架上。
+      const readableRows = await orm.file.findAll({
+        attributes: ['mangaId'],
+        where: { isMissing: false },
+        group: ['mangaId'],
+        raw: true
+      })
       const readable = new Set(readableRows.map(r => r.mangaId))
 
-      return mangas.filter(m => !hasFiles.has(m.id) || readable.has(m.id))
+      return mangas.filter(m => readable.has(m.id))
     } catch (err) {
       logger.error({ err }, 'Error retrieving mangas')
       throw new Error('Error retrieving mangas') // Throw a new error that the controller will handle.

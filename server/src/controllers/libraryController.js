@@ -1051,6 +1051,17 @@ module.exports = class LibraryController {
     }
   }
 
+  /** 浏览服务器目录（供前端选择扫描目录） */
+  async browseDirs (req, res) {
+    try {
+      const data = await libraryScan.browseDirectories(req.query?.path || '/')
+      res.status(200).json(data)
+    } catch (err) {
+      logger.warn({ err }, 'browseDirs failed.')
+      res.status(400).json({ message: err.message })
+    }
+  }
+
   /** 扫描状态（目录列表 + 归档状态计数 + 分页归档明细） */
   async getScanStatus (req, res) {
     try {

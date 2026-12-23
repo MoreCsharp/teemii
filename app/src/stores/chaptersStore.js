@@ -114,6 +114,7 @@ export const useChapterStore = defineStore('chapter', {
           if (next.success) {
             this.nextChapter = next.body
           } else {
+            this.nextChapter = null
             logger.warn('API call succeeded but returned failure: ', next)
           }
 
@@ -121,6 +122,7 @@ export const useChapterStore = defineStore('chapter', {
           if (previous.success) {
             this.previousChapter = previous.body
           } else {
+            this.previousChapter = null
             logger.warn('API call succeeded but returned failure: ', previous)
           }
         } else {
