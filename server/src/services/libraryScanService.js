@@ -13,12 +13,15 @@
  *  - 章/卷号优先取 ComicInfo.xml，其次从文件名解析
  */
 const fs = require('fs').promises
+const fsSync = require('fs')
 const path = require('path')
 const { Op } = require('sequelize')
 const { orm } = require('../loaders/sequelize')
 const ar = require('../libra/archive')
 const { logger } = require('../loaders/logger')
 const FileInfoExtractor = require('./fileInfoExtractorService')
+const { configManager } = require('../loaders/configManager')
+const sharp = require('sharp')
 
 const extractor = new FileInfoExtractor()
 
@@ -315,6 +318,13 @@ async function processArchive (file, rootPath) {
   const chapterCount = await orm.chapter.count({ where: { mangaId: manga.id, isDeleted: false } })
   await manga.update({ chapterCount, updatedAt: new Date() })
 
+  // --- 封面/海报/banner：从本包第一页生成（原版是外部源站下载的，现已改为本地生成）---
+  try {
+    await generateAssets(manga, file.path, pages[0].name)
+  } catch (e) {
+    logger.warn(`生成本地封面失败 ${file.path}: ${e.message}`)
+  }
+
   await upsertState(file, rootPath, {
     status: 'ready',
     note: null,
@@ -323,6 +333,82 @@ async function processArchive (file, rootPath) {
   })
 
   return { status: 'imported', pageCount: pages.length, mangaId: manga.id, series, chapter: chapterLabel }
+}
+
+/**
+ * 读取归档内某个条目的完整内容（用于生成封面）
+ */
+async function readEntryBuffer (archivePath, entryName, maxBytes = 30 * 1024 * 1024) {
+  const stream = await ar.openPageStream(archivePath, entryName)
+  return await new Promise((resolve, reject) => {
+    const chunks = []
+    let size = 0
+    stream.on('data', (c) => {
+      size += c.length
+      if (size > maxBytes) {
+        stream.destroy()
+        return reject(new Error('entry too large'))
+      }
+      chunks.push(c)
+    })
+    stream.on('end', () => resolve(Buffer.concat(chunks)))
+    stream.on('error', reject)
+  })
+}
+
+/**
+ * 用归档的第一页生成封面/海报/banner。
+ *
+ * 原版的这些图是从外部源站下载的，删掉 agent 后就没了，前端只能拿到 404 占位图。
+ * 这里改为从漫画首页就地生成，尺寸与格式保持与原版一致：
+ *   covers|posters 480x720、banners 1440x403，webp 无损，attention 智能裁剪。
+ * 已存在则跳过，避免每次扫描重复生成。
+ *
+ * @returns {Promise<boolean>} 是否新生成
+ */
+async function generateAssets (manga, archivePath, firstPageEntry) {
+  const storagePath = configManager.get('storagePath')
+  if (!storagePath) return false
+
+  const coverPath = path.join(storagePath, 'covers', `${manga.id}.webp`)
+  if (fsSync.existsSync(coverPath)) return false
+
+  const buf = await readEntryBuffer(archivePath, firstPageEntry)
+
+  const targets = [
+    { dir: 'covers', width: 480, height: 720 },
+    { dir: 'posters', width: 480, height: 720 },
+    { dir: 'banners', width: 1440, height: 403 }
+  ]
+
+  for (const t of targets) {
+    const dir = path.join(storagePath, t.dir)
+    await fs.mkdir(dir, { recursive: true })
+    await sharp(buf)
+      .resize({
+        width: t.width,
+        height: t.height,
+        fit: 'cover',
+        position: 'attention',
+        kernel: 'cubic'
+      })
+      .toFormat('webp', { lossless: true })
+      .toFile(path.join(dir, `${manga.id}.webp`))
+  }
+
+  // 主色（详情页封面光晕用），失败不影响主流程
+  try {
+    const Vibrant = require('node-vibrant')
+    const palette = await Vibrant.from(buf).getPalette()
+    if (palette?.Vibrant?.hex) {
+      await manga.update({ color: palette.Vibrant.hex, updatedAt: new Date() })
+    }
+  } catch (e) {
+    logger.warn(`生成主色失败 ${manga.id}: ${e.message}`)
+  }
+
+  logger.info(`本地库: 已从首页生成封面/海报/banner (${manga.slug})`)
+  return true
 }
 
 async function upsertState (file, rootPath, extra) {

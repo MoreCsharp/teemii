@@ -245,8 +245,10 @@ export const useMangaStore = defineStore('manga', {
           this.updatedAt = Date.now()
           this.mangas = [...res.body]
 
-          // get 10 random mangas which have a banner
-          this.randomMangas = [...res.body].filter(manga => (manga.bannerImage?.anilist || manga.bannerImage?.kitsu))
+          // 首页顶部大图轮播用的随机漫画。
+          // 原来要求 manga 带 agent 刮来的 bannerImage，本地扫描的漫画没有该字段，
+          // 会导致轮播整个为空；现在 banner 由扫描时就地生成，直接不设门槛。
+          this.randomMangas = [...res.body]
           helpers.shuffleArray(this.randomMangas)
           this.randomMangas = this.randomMangas.slice(0, 10)
 

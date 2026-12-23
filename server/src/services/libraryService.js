@@ -537,7 +537,18 @@ module.exports = class libraryService {
    */
   async getAllManga () {
     try {
-      return await orm.manga.findAll() // Simply return the result.
+      const mangas = await orm.manga.findAll()
+
+      // 过滤掉"归档已全部从磁盘消失"的漫画：这些记录按设计保留（阅读进度/书签不丢），
+      // 但不应出现在收藏与图书馆列表里。只要还有任意一页可读就保留。
+      const [allFileRows, readableRows] = await Promise.all([
+        orm.file.findAll({ attributes: ['mangaId'], group: ['mangaId'] }),
+        orm.file.findAll({ attributes: ['mangaId'], where: { isMissing: false }, group: ['mangaId'] })
+      ])
+      const hasFiles = new Set(allFileRows.map(r => r.mangaId))
+      const readable = new Set(readableRows.map(r => r.mangaId))
+
+      return mangas.filter(m => !hasFiles.has(m.id) || readable.has(m.id))
     } catch (err) {
       logger.error({ err }, 'Error retrieving mangas')
       throw new Error('Error retrieving mangas') // Throw a new error that the controller will handle.

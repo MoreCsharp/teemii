@@ -1,3 +1,8 @@
+// libvips 的向量化(SIMD)重采样在本机 CPU 上会输出全白图像（sharp 0.33.1 自带 libvips 8.15）。
+// 实测：resize 纯色图 -> 均值 [255,255,255]；加上 VIPS_NOVECTOR=1 -> 正确 [47,90,160]。
+// 必须在 sharp 被 require 之前设置，故放在入口第一行。
+process.env.VIPS_NOVECTOR = process.env.VIPS_NOVECTOR || '1'
+
 require('dotenv').config()
 const loaders = require('./src/loaders/index.js')
 const fs = require('fs')
