@@ -31,6 +31,28 @@ function startLocalScanScheduler () {
   return localScanJob
 }
 
+/**
+ * 给设置页用的定时扫描任务信息（与 SchedulerManager 返回结构对齐）。
+ */
+function getLocalScanSchedulerInfo () {
+  let nextRun = null
+  try {
+    if (localScanJob) {
+      nextRun = typeof localScanJob.nextDate === 'function'
+        ? localScanJob.nextDate().toJSDate()
+        : localScanJob.nextDate
+    }
+  } catch (e) {
+    nextRun = null
+  }
+  return {
+    name: 'localScanScheduler',
+    cronPattern: LOCAL_SCAN_CRON,
+    lastRun: localScanJob?.lastDate ? localScanJob.lastDate() : null,
+    nextRun
+  }
+}
+
 async function createDefaultJobs () {
   try {
     const computeReadJob = {
@@ -50,26 +72,6 @@ async function createDefaultJobs () {
         maxRetries: 1,
         retryInterval: 1000 * 5, // 5 seconds
         timeout: 1000 * 60 * 10 // 10 minutes
-      },
-      payload: {},
-      entityId: null
-    }
-
-    const libUpdateJob = {
-      options: {
-        maxRetries: 1,
-        retryInterval: 1000 * 60, // 1 minute
-        timeout: 1000 * 60 * 60 // 60 minutes
-      },
-      payload: {},
-      entityId: null
-    }
-
-    const scrobblerJob = {
-      options: {
-        maxRetries: 1,
-        retryInterval: 10 * 1000 * 60, // 10 minutes
-        timeout: 1000 * 60 * 60 // 60 minutes
       },
       payload: {},
       entityId: null
@@ -167,4 +169,11 @@ async function startDatabase (options) {
   }
 }
 
-module.exports = { createStorage, createDatabase, startDatabase, createDefaultJobs, checkValidPath }
+module.exports = {
+  createStorage,
+  createDatabase,
+  startDatabase,
+  createDefaultJobs,
+  checkValidPath,
+  getLocalScanSchedulerInfo
+}

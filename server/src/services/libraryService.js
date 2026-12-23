@@ -2,13 +2,17 @@ const { orm } = require('../loaders/sequelize.js')
 const { logger } = require('../loaders/logger.js')
 const os = require('./osService.js')
 const { computeMangaProgress } = require('./readingService')
+const { configManager } = require('../loaders/configManager')
 
 function addStatsTo (statArray, items, pagesRead) {
   if (items?.length < 1) return
   try {
-    items = items.filter(item => item !== null)
+    items = items.filter(item => item !== null && item !== undefined)
     items.forEach(item => {
-      statArray.push({ name: item, pagesRead })
+      // 兼容两种历史格式：字符串 或 { name: 'xxx' }
+      const name = (item && typeof item === 'object') ? item.name : item
+      if (name === null || name === undefined || name === '') return
+      statArray.push({ name, pagesRead })
     })
   } catch (e) {
     logger.warn({ err: e }, 'Failed to add stats')
@@ -44,6 +48,20 @@ function calculateAndSortStats (data, totalPagesRead) {
   })
 }
 
+function compareChapters (a, b) {
+  const sa = String(a?.chapter ?? '')
+  const sb = String(b?.chapter ?? '')
+  const na = /^\s*-?\d+(\.\d+)?\s*$/.test(sa) ? parseFloat(sa) : NaN
+  const nb = /^\s*-?\d+(\.\d+)?\s*$/.test(sb) ? parseFloat(sb) : NaN
+  if (!isNaN(na) && !isNaN(nb)) {
+    if (na !== nb) return na - nb
+    return sa.localeCompare(sb, undefined, { numeric: true, sensitivity: 'base' })
+  }
+  if (!isNaN(na)) return -1
+  if (!isNaN(nb)) return 1
+  return sa.localeCompare(sb, undefined, { numeric: true, sensitivity: 'base' })
+}
+
 module.exports = class libraryService {
   async findNextChapter (chapterId) {
     try {
@@ -51,16 +69,15 @@ module.exports = class libraryService {
       if (!currentChapter) return null
 
       const candidateChapters = await orm.chapter.findAll({
-        where: { mangaId: currentChapter.mangaId },
-        order: orm.Sequelize.literal('CAST(chapter AS FLOAT) ASC')
+        where: { mangaId: currentChapter.mangaId, isDeleted: false }
       })
+      candidateChapters.sort(compareChapters)
 
       const currentChapterIndex = candidateChapters.findIndex(ch => ch.id === chapterId)
-      const nextChapterIndex = candidateChapters.findIndex(
-        (ch, index) => index > currentChapterIndex && parseFloat(ch.chapter) > parseFloat(currentChapter.chapter)
-      )
-
-      return nextChapterIndex !== -1 ? candidateChapters[nextChapterIndex] : null
+      if (currentChapterIndex === -1 || currentChapterIndex + 1 >= candidateChapters.length) {
+        return null
+      }
+      return candidateChapters[currentChapterIndex + 1]
     } catch (e) {
       logger.error({ err: e }, 'Failed to get next chapter')
       throw e
@@ -73,22 +90,13 @@ module.exports = class libraryService {
       if (!currentChapter) return null
 
       const candidateChapters = await orm.chapter.findAll({
-        where: { mangaId: currentChapter.mangaId },
-        order: [['chapter', 'ASC']]
+        where: { mangaId: currentChapter.mangaId, isDeleted: false }
       })
+      candidateChapters.sort(compareChapters)
 
-      const currentChapterNumber = parseFloat(currentChapter.chapter)
       const currentChapterIndex = candidateChapters.findIndex(ch => ch.id === chapterId)
-
-      let prevChapterIndex = -1
-      for (let i = currentChapterIndex - 1; i >= 0; i--) {
-        if (parseFloat(candidateChapters[i].chapter) < currentChapterNumber) {
-          prevChapterIndex = i
-          break
-        }
-      }
-
-      return prevChapterIndex !== -1 ? candidateChapters[prevChapterIndex] : null
+      if (currentChapterIndex <= 0) return null
+      return candidateChapters[currentChapterIndex - 1]
     } catch (e) {
       logger.error({ err: e }, 'Failed to get prev chapter')
       throw e
@@ -153,13 +161,26 @@ module.exports = class libraryService {
     const t = await orm.sequelize.transaction() // Start a new transaction
 
     try {
-      // Delete all chapters and their associated pages for this manga in a transaction
+      // 直读式：页、章节、归档状态、漫画都在一个事务里清掉，
+      // 否则 archiveState 残留会让重新扫描误判为"未变化"而不再入库。
+      await orm.file.destroy({
+        where: { mangaId },
+        transaction: t
+      })
+
       await orm.chapter.destroy({
         where: { mangaId },
         transaction: t
       })
 
-      // After chapters are deleted, delete the manga
+      if (orm.archiveState) {
+        await orm.archiveState.destroy({
+          where: { mangaId },
+          transaction: t
+        })
+      }
+
+      // After chapters and files are deleted, delete the manga
       await orm.manga.destroy({
         where: { id: mangaId },
         transaction: t
@@ -170,6 +191,21 @@ module.exports = class libraryService {
       await t.rollback() // If there is an error, rollback all changes
       logger.error({ err: e }, `Failed to delete manga ID: ${mangaId}`)
       throw e // Rethrow the error to be handled by error-handling middleware
+    }
+
+    // 清理磁盘上的缓存图（事务外，失败忽略）
+    try {
+      const storage = configManager.get('storagePath')
+      if (storage) {
+        const fs = require('fs')
+        const path = require('path')
+        for (const dir of ['covers', 'posters', 'banners']) {
+          const p = path.join(storage, dir, `${mangaId}.webp`)
+          fs.rm(p, { force: true }, () => {})
+        }
+      }
+    } catch (e) {
+      logger.warn({ err: e, mangaId }, '清理漫画缓存图失败（忽略）')
     }
   }
 
@@ -210,12 +246,15 @@ module.exports = class libraryService {
    */
   async deletePages (chapterId, t = null) {
     try {
-      const pages = await orm.file.findAll({ where: { chapterId } }, { transaction: t })
+      const pages = await orm.file.findAll({ where: { chapterId }, transaction: t })
 
-      // Create a promise for each file deletion and await all of them together.
+      // 直读式页面来自压缩包条目，磁盘上没有独立图片；
+      // page.path 形如 "/x/vol1.cbz#001.jpg"，绝不可拿去 unlink。
       const deletionPromises = pages.map(async (page) => {
-        await orm.file.destroy({ where: { id: page.id } }, { transaction: t })
-        await os.deleteFile(page.path) // Use the async version of unlink.
+        await orm.file.destroy({ where: { id: page.id }, transaction: t })
+        if (!page.archivePath) {
+          await os.deleteFile(page.path) // Use the async version of unlink.
+        }
         logger.trace(`File ${page.id} deleted.`)
       })
 
@@ -289,9 +328,9 @@ module.exports = class libraryService {
         }
 
         totalPagesRead += pagesRead
-        const genres = JSON.parse(manga.genres)
-        const authors = JSON.parse(manga.authors)
-        const tags = JSON.parse(manga.tags)
+        const genres = JSON.parse(manga.genres || '[]')
+        const authors = JSON.parse(manga.authors || '[]')
+        const tags = JSON.parse(manga.tags || '[]')
 
         addStatsTo(genreStats, genres, pagesRead)
         addStatsTo(authorStats, authors, pagesRead)
@@ -491,9 +530,12 @@ module.exports = class libraryService {
    */
   async getChaptersManga (mangaId) {
     try {
-      const queryOptions = {}
+      const queryOptions = {
+        // 归档已消失的章节（isDeleted）不出现在列表里
+        where: { isDeleted: false }
+      }
       if (mangaId) {
-        queryOptions.where = { mangaId }
+        queryOptions.where.mangaId = mangaId
       }
       // join with manga table to get manga details
       return await orm.chapter.findAll({
@@ -584,22 +626,18 @@ module.exports = class libraryService {
    */
   async updateManga (mangaId, mangaData) {
     try {
-      // Update the manga's data in the database and return the number of updated rows and the updated manga.
-      const [updateCount, updatedManga] = await orm.manga.update(mangaData, {
-        where: { id: mangaId },
-        returning: true, // Return the updated manga.
-        plain: true // Return only the updated manga as a plain object.
+      const [updateCount] = await orm.manga.update(mangaData, {
+        where: { id: mangaId }
       })
 
       if (updateCount === 0) {
-        // No manga was updated.
         return []
       }
 
-      // Return the updated manga.
+      // SQLite 不支持 returning: true，更新后再查一次返回真实对象
+      const updatedManga = await orm.manga.findOne({ where: { id: mangaId } })
       return { updatedManga }
     } catch (error) {
-      // Handle and log any errors that occur during the update process.
       logger.error({ err: error }, 'Failed to update manga')
       throw error
     }
@@ -615,22 +653,17 @@ module.exports = class libraryService {
    */
   async updateChapter (chapterId, chapterData) {
     try {
-      // Update the chapter's data in the database and return the number of updated rows and the updated chapter.
-      const [updateCount, updatedChapter] = await orm.chapter.update(chapterData, {
-        where: { id: chapterId },
-        returning: true, // Return the updated chapter.
-        plain: true // Return only the updated chapter as a plain object.
+      const [updateCount] = await orm.chapter.update(chapterData, {
+        where: { id: chapterId }
       })
 
       if (updateCount === 0) {
-        // No chapter was updated.
         return []
       }
 
-      // Return the updated chapter.
+      const updatedChapter = await orm.chapter.findOne({ where: { id: chapterId } })
       return { updatedChapter }
     } catch (error) {
-      // Handle and log any errors that occur during the update process.
       logger.error({ err: error }, 'Failed to update chapter')
       throw error
     }

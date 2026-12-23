@@ -3,21 +3,39 @@
  *
  * 设计原则（对照 Komga 的 DivinaExtractor）：
  *  - listPages：只列目录，不解压，得到页清单
- *  - openEntryStream：按需取单页，每次都重新打开归档，不留长驻句柄
+ *  - openPageStream：按需取单页，每次都重新打开归档，不留长驻句柄
+ *
+ * 支持范围：
+ *  - zip/cbz（yauzl）、rar/cbr（官方 unrar）、7z/cb7（7z 或 bsdtar）
+ *  - 纯图片目录（folderReader）：本地库里“一话就是一个图片文件夹”的情况
  */
+const fs = require('fs')
 const path = require('path')
 const zipReader = require('./zipReader')
 const rarReader = require('./rarReader')
+const sevenZipReader = require('./sevenZipReader')
+const folderReader = require('./folderReader')
 
-const READERS = [zipReader, rarReader]
+const READERS = [zipReader, rarReader, sevenZipReader]
 
 // 与 Teemii 原来的导入逻辑保持一致，另加 avif
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'avif', 'jxl']
 
 const COMPIC_INFO_NAMES = ['comicinfo.xml']
 
-/** 按扩展名分派到对应读取器 */
+/** 路径是否是一个存在的目录（纯图片目录按“一话”直读） */
+function isDirectory (targetPath) {
+  try {
+    return fs.statSync(targetPath).isDirectory()
+  } catch (_) {
+    return false
+  }
+}
+
+/** 按扩展名分派到对应读取器；目录走 folderReader */
 function getReader (archivePath) {
+  if (isDirectory(archivePath)) return folderReader
+
   const ext = path.extname(archivePath).toLowerCase()
   const reader = READERS.find(r => r.mediaTypes.includes(ext))
   if (!reader) throw new Error(`Unsupported archive type: ${ext}`)
@@ -26,8 +44,15 @@ function getReader (archivePath) {
 
 /** 是否是受支持的归档文件 */
 function isArchive (filePath) {
+  if (!filePath) return false
   const ext = path.extname(filePath).toLowerCase()
   return READERS.some(r => r.mediaTypes.includes(ext))
+}
+
+/** 是否是可直读的普通图片文件（磁盘上的文件） */
+function isImageFile (filePath) {
+  if (!filePath) return false
+  return isImageEntry(filePath)
 }
 
 /** 支持的归档扩展名（用于扫描时筛选文件） */
@@ -37,7 +62,7 @@ function archiveExtensions () {
 
 /** 条目名是否像图片（按扩展名粗筛，真正读页时再用魔数确认） */
 function isImageEntry (entryName) {
-  const ext = path.extname(entryName).toLowerCase().slice(1)
+  const ext = path.extname(String(entryName || '')).toLowerCase().slice(1)
   return IMAGE_EXTENSIONS.includes(ext)
 }
 
@@ -63,7 +88,7 @@ function detectImageMime (buf) {
 
 /** 扩展名 → mime（魔数嗅探失败时的兜底） */
 function mimeFromExtension (entryName) {
-  const ext = path.extname(entryName).toLowerCase().slice(1)
+  const ext = path.extname(String(entryName || '')).toLowerCase().slice(1)
   const map = {
     jpg: 'image/jpeg',
     jpeg: 'image/jpeg',
@@ -81,8 +106,8 @@ function mimeFromExtension (entryName) {
 const naturalCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
 /**
- * 列出归档里的页（已按自然序排序）。
- * @param {string} archivePath 归档绝对路径
+ * 列出归档（或图片目录）里的页（已按自然序排序）。
+ * @param {string} archivePath 归档绝对路径 或 图片目录绝对路径
  * @returns {Promise<Array<{name: string, size: number|null, index: number, mime: string|null}>>}
  */
 async function listPages (archivePath) {
@@ -101,8 +126,8 @@ async function listPages (archivePath) {
 }
 
 /**
- * 在归档里查找 ComicInfo.xml（数字漫画的标准本地元数据文件）。
- * @param {string} archivePath 归档绝对路径
+ * 在归档（或图片目录）里查找 ComicInfo.xml（数字漫画的标准本地元数据文件）。
+ * @param {string} archivePath 归档绝对路径 或 图片目录绝对路径
  * @returns {Promise<string|null>} xml 文本
  */
 async function readComicInfo (archivePath) {
@@ -114,20 +139,32 @@ async function readComicInfo (archivePath) {
   const stream = await reader.openEntryStream(archivePath, hit.name)
   return await new Promise((resolve, reject) => {
     const chunks = []
+    let size = 0
+    let settled = false
+    const finish = (fn, arg) => {
+      if (settled) return
+      settled = true
+      fn(arg)
+    }
     stream.on('data', (c) => {
       chunks.push(c)
+      size += c.length
       // ComicInfo.xml 都很小，超过 1MB 说明不对
-      if (chunks.reduce((n, b) => n + b.length, 0) > 1024 * 1024) stream.destroy()
+      if (size > 1024 * 1024) {
+        stream.destroy()
+        finish(reject, new Error('ComicInfo.xml 过大（>1MB）'))
+      }
     })
-    stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
-    stream.on('error', reject)
+    stream.on('end', () => finish(resolve, Buffer.concat(chunks).toString('utf8')))
+    stream.on('close', () => finish(resolve, Buffer.concat(chunks).toString('utf8')))
+    stream.on('error', (e) => finish(reject, e))
   })
 }
 
 /**
- * 打开归档内某一页的数据流。
- * @param {string} archivePath 归档绝对路径
- * @param {string} entryName 条目名
+ * 打开归档（或图片目录）内某一页的数据流。
+ * @param {string} archivePath 归档绝对路径 或 图片目录绝对路径
+ * @param {string} entryName 条目名（目录内为文件名）
  */
 async function openPageStream (archivePath, entryName) {
   return await getReader(archivePath).openEntryStream(archivePath, entryName)
@@ -135,13 +172,17 @@ async function openPageStream (archivePath, entryName) {
 
 module.exports = {
   getReader,
+  isDirectory,
   isArchive,
   archiveExtensions,
+  isImageFile,
   isImageEntry,
   detectImageMime,
   mimeFromExtension,
   listPages,
   readComicInfo,
   openPageStream,
-  rarReader
+  rarReader,
+  sevenZipReader,
+  folderReader
 }

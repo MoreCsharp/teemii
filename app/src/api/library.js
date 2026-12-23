@@ -259,16 +259,30 @@ export default {
     return await postWithRetry(`/api/v1/library/scan-roots/${id}`, patch, 1)
   },
 
-  async deleteScanRoot (id) {
-    return await deleteWithResponse(`/api/v1/library/scan-roots/${id}`)
+  async deleteScanRoot (id, purge = false) {
+    return await deleteWithResponse(`/api/v1/library/scan-roots/${id}?purge=${purge ? 'true' : 'false'}`)
   },
 
-  async triggerScan (path = null) {
-    return await postWithRetry('/api/v1/library/scan', path ? { path } : {}, 1)
+  async triggerScan (path = null, force = false) {
+    const payload = {}
+    if (path) payload.path = path
+    if (force) payload.force = true
+    return await postWithRetry('/api/v1/library/scan', payload, 1)
   },
 
-  async getScanStatus () {
-    return await fetchWithRetry('/api/v1/library/scan/status', false)
+  async getScanStatus (params = {}) {
+    const query = new URLSearchParams()
+    Object.entries(params || {}).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        query.append(key, value)
+      }
+    })
+    const qs = query.toString()
+    return await fetchWithRetry(`/api/v1/library/scan/status${qs ? '?' + qs : ''}`, false)
+  },
+
+  async rebuildCovers (force = true) {
+    return await postWithRetry('/api/v1/library/rebuild-covers', { force }, 1)
   },
 
   async getLogs () {

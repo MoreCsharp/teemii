@@ -69,8 +69,15 @@ export default {
 
   getChapterRouterTo (chapter) {
     if (chapter.state === 3) {
+      const progress = Number(chapter.readProgress)
+      const pages = Number(chapter.pages)
+      let page = 1
+      if (!isNaN(progress) && !isNaN(pages) && pages > 0 && progress > 0) {
+        page = Math.round((progress * pages) / 100)
+      }
+      if (!page || isNaN(page) || page < 1) page = 1
       return {
-        name: 'Chapter', params: { id: chapter.id, page: (chapter.readProgress * chapter.pages / 100).toFixed(0) }
+        name: 'Chapter', params: { id: chapter.id, page }
       }
     } else {
       return { name: null, params: {} }
@@ -91,17 +98,50 @@ export default {
     }
   },
 
+  formatAuthor (author) {
+    if (!author) return ''
+    if (typeof author === 'string') return author
+    if (typeof author === 'object') {
+      if (typeof author.name === 'string' && author.name.trim()) return author.name
+      if (typeof author.label === 'string') return author.label
+    }
+    return ''
+  },
+
+  formatAuthors (authors) {
+    if (!Array.isArray(authors)) return ''
+    return authors.map(a => this.formatAuthor(a)).filter(Boolean).join(', ')
+  },
+
   getMangaDescription (manga) {
     const UserInterfaceStore = useUserInterfaceStore()
     const lang = UserInterfaceStore.userLanguage || 'en'
-    const description = manga.description || {}
-    const matchedDescription = Object.keys(description).find(key => key.startsWith(lang + '_'))
 
-    if (matchedDescription) {
-      return description[matchedDescription] || description.en_us || 'No description available.'
-    } else {
-      return description.en_us || 'No description available.'
+    const pickFrom = (obj) => {
+      if (!obj) return ''
+      if (typeof obj === 'string') return obj.trim()
+      if (typeof obj !== 'object') return ''
+      const keys = Object.keys(obj)
+      // 1) 当前语言匹配：zh-CN 同时匹配 zh_CN / zh_CN_* / zh
+      const langVariants = [lang, lang.replace(/-/g, '_')]
+      const baseLang = lang.split(/[-_]/)[0]
+      if (baseLang && !langVariants.includes(baseLang)) langVariants.push(baseLang)
+      for (const variant of langVariants) {
+        const exact = keys.find(key => key === variant)
+        if (exact && typeof obj[exact] === 'string' && obj[exact].trim()) return obj[exact].trim()
+        const prefixed = keys.find(key => key.startsWith(variant + '_'))
+        if (prefixed && typeof obj[prefixed] === 'string' && obj[prefixed].trim()) return obj[prefixed].trim()
+      }
+      // 2) 英文回退
+      for (const fallback of ['en_us', 'en', 'en_US']) {
+        if (typeof obj[fallback] === 'string' && obj[fallback].trim()) return obj[fallback].trim()
+      }
+      // 3) 首个非空值
+      const firstNonEmpty = keys.map(k => obj[k]).find(v => typeof v === 'string' && v.trim())
+      return firstNonEmpty ? firstNonEmpty.trim() : ''
     }
+
+    return pickFrom(manga?.description) || pickFrom(manga?.synopsis) || 'No description available.'
   },
 
   getMangaHREF (manga) {
@@ -135,7 +175,23 @@ export default {
   },
 
   filterBySearchText (manga, searchText) {
-    return manga.canonicalTitle.toLowerCase().includes(searchText.toLowerCase())
+    const term = String(searchText || '').trim().toLowerCase()
+    if (!term) return true
+
+    const candidates = []
+    if (manga?.canonicalTitle) candidates.push(manga.canonicalTitle)
+    if (manga?.primaryAltTitle) candidates.push(manga.primaryAltTitle)
+    if (manga?.title) candidates.push(manga.title)
+    if (Array.isArray(manga?.authors)) {
+      manga.authors.forEach(a => {
+        const name = typeof a === 'string' ? a : (a?.name || '')
+        if (name) candidates.push(name)
+      })
+    }
+    if (Array.isArray(manga?.genres)) candidates.push(...manga.genres)
+    if (Array.isArray(manga?.tags)) candidates.push(...manga.tags)
+
+    return candidates.some(v => String(v || '').toLowerCase().includes(term))
   },
 
   filterByYears (manga, years) {

@@ -1,3 +1,6 @@
+const http = require('http')
+const fs = require('fs')
+const path = require('path')
 const express = require('express')
 const compression = require('compression')
 const RateLimit = require('express-rate-limit')
@@ -74,6 +77,7 @@ function blockOtherRoutesDuringFirstLaunch (req, res, next) {
 class ExpressLoader {
   constructor () {
     const app = express()
+    this.app = app
 
     app.enable('trust proxy')
     const limiter = RateLimit({
@@ -81,7 +85,8 @@ class ExpressLoader {
       max: 100, // max 100 requests per windowMs
       validate: { trustProxy: false }
     })
-    app.use(limiter)
+    // 只对 API 限流，静态资源不受影响
+    app.use('/api', limiter)
 
     // Set up middleware
     app.use(cors())
@@ -100,21 +105,28 @@ class ExpressLoader {
 
     app.use((req, res, next) => {
       res.removeHeader('X-Powered-By')
+      // 只有 /api 需要鉴权/首启拦截；前端静态资源与 SPA 路由必须放行
+      if (!req.path.startsWith('/api')) {
+        return next()
+      }
       if (req.path.startsWith('/api/v1/setup') || req.path.startsWith('/api/v2/auth')) {
         next()
       } else {
         blockOtherRoutesDuringFirstLaunch(req, res, next)
       }
-
-      // Setup error handling, this must be after all other middleware
-      app.use(this.errorHandler)
     })
 
     routes(app)
+    this.mountFrontend(app)
 
-    // Start application
+    // Setup error handling, this must be after all other middleware
+    app.use(this.errorHandler)
+
+    // Start application（单端口托管：HTTP + Socket.IO 共用一个 http server）
     const PORT = process.env.EXPRESS_PORT || 3000
-    this.server = app.listen(PORT, '0.0.0.0', () => {
+    this.httpServer = http.createServer(app)
+    this.server = this.httpServer
+    this.httpServer.listen(PORT, '0.0.0.0', () => {
       logger.info(`Express running, now listening on port ${PORT}`)
     })
 
@@ -129,10 +141,53 @@ class ExpressLoader {
     process.on('SIGINT', exitHandler(0, 'SIGINT'))
 
     const connections = new Set()
-    this.server.on('connection', connection => {
+    this.httpServer.on('connection', connection => {
       connections.add(connection)
       connection.on('close', () => connections.delete(connection))
     })
+  }
+
+  /**
+   * 挂载前端生产构建产物（app/dist）。
+   *  - /assets 下带 hash 的文件长缓存
+   *  - index.html 不缓存
+   *  - 非 /api、非 /socket.io 的 GET 走 SPA fallback 返回 index.html
+   * @param {import('express').Express} app
+   */
+  mountFrontend (app) {
+    const distDir = process.env.TEEMII_FRONTEND_DIST || path.resolve(__dirname, '../../../app/dist')
+    const indexPath = path.join(distDir, 'index.html')
+
+    if (!fs.existsSync(indexPath)) {
+      logger.info(`前端构建产物未找到（${distDir}），仅提供 API 服务`)
+      return
+    }
+
+    app.use(express.static(distDir, {
+      index: false,
+      setHeaders: (res, filePath) => {
+        if (path.basename(filePath) === 'index.html') {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=3600')
+        }
+      }
+    }))
+
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
+        return next()
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return next()
+      }
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+      res.sendFile(indexPath)
+    })
+
+    logger.info(`前端静态资源已挂载: ${distDir}`)
   }
 
   terminate (options = { coredump: false, timeout: 500 }) {
@@ -146,7 +201,7 @@ class ExpressLoader {
         logger.trace(err.message, err.stack)
       }
 
-      this.server.close(exit)
+      this.httpServer.close(exit)
 
       // noinspection JSUnresolvedReference
       setTimeout(exit, options.timeout).unref()

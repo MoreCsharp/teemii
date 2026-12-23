@@ -12,6 +12,14 @@ const { getPagination, getPagingData } = require('../services/common')
 const archive = require('../libra/archive')
 const libraryScan = require('../services/libraryScanService')
 
+let sharp = null
+try {
+  sharp = require('sharp')
+} catch (e) {
+  // sharp 不可用时缩略图接口退化为返回原图
+  logger.warn({ err: e }, 'sharp 不可用，缩略图将退化为原图')
+}
+
 async function buildJobsList (jobs) {
   // for each job associate the manga or chapter
   for (const job of jobs) {
@@ -87,10 +95,88 @@ async function sendImageFile (res, filePath) {
 
     const contentType = getContentType(filePath)
     const readStream = fs.createReadStream(filePath)
+    readStream.on('error', (e) => {
+      logger.warn({ err: e }, `Image file stream error: ${filePath}`)
+      if (!res.headersSent) res.status(404).end()
+      else res.destroy(e)
+    })
+    res.on('close', () => {
+      if (!readStream.destroyed) readStream.destroy()
+    })
     return readStream.pipe(res.type(contentType))
   } catch (error) {
     logger.warn(`Image file not accessible: ${filePath}`)
   }
+}
+
+function isTruthyFlag (v) {
+  return v === '1' || v === true || v === 1 || v === 'true'
+}
+
+/** 发送本地图片并附带 ETag / Cache-Control；文件不存在返回 false */
+function sendImageFileWithCache (req, res, filePath, cacheControl = 'public, max-age=86400') {
+  let stat
+  try {
+    stat = fs.statSync(filePath)
+  } catch (e) {
+    return false
+  }
+  if (!stat.isFile()) return false
+
+  const etag = `"${stat.size.toString(16)}-${Math.round(stat.mtimeMs).toString(16)}"`
+  res.set({
+    ETag: etag,
+    'Last-Modified': new Date(stat.mtimeMs).toUTCString(),
+    'Cache-Control': cacheControl
+  })
+  if (req.headers['if-none-match'] === etag) {
+    res.status(304).end()
+    return true
+  }
+
+  res.type(getContentType(filePath))
+  const stream = fs.createReadStream(filePath)
+  stream.on('error', (e) => {
+    logger.warn({ err: e }, `Image file stream error: ${filePath}`)
+    if (!res.headersSent) res.status(404).end()
+    else res.destroy(e)
+  })
+  res.on('close', () => {
+    if (!stream.destroyed) stream.destroy()
+  })
+  stream.pipe(res)
+  return true
+}
+
+/** 读取页面字节（直读式从归档取，旧式从磁盘读） */
+async function readPageBuffer (page) {
+  if (page.archivePath && page.entryName) {
+    const stream = await archive.openPageStream(page.archivePath, page.entryName)
+    const chunks = []
+    for await (const chunk of stream) chunks.push(chunk)
+    return Buffer.concat(chunks)
+  }
+  return await fs.promises.readFile(page.path)
+}
+
+/** sharp 缩放为 webp；sharp 不可用或失败返回 null */
+async function toThumbBuffer (buffer, width, quality = 78) {
+  if (!sharp) return null
+  try {
+    return await sharp(buffer)
+      .rotate()
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality })
+      .toBuffer()
+  } catch (e) {
+    logger.warn({ err: e }, '生成缩略图失败')
+    return null
+  }
+}
+
+function notFoundImagePath () {
+  const publicStorage = configManager.get('publicStorage')
+  return path.join(publicStorage, 'assets', 'images', 'notfound.png')
 }
 
 module.exports = class LibraryController {
@@ -180,6 +266,17 @@ module.exports = class LibraryController {
         return res.status(404).json({ message: 'Page not found' })
       }
 
+      const wantThumb = isTruthyFlag(req.query.thumb)
+      const storagePath = configManager.get('storagePath')
+      const thumbPath = wantThumb && storagePath
+        ? path.join(storagePath, 'thumbs', `${page.id}.webp`)
+        : null
+
+      // 缩略图命中磁盘缓存
+      if (thumbPath && sendImageFileWithCache(req, res, thumbPath, 'private, max-age=604800')) {
+        return
+      }
+
       // ---- 直读式：页来自压缩包内的条目，磁盘上没有独立图片 ----
       if (page.entryName && page.archivePath) {
         if (page.isMissing) {
@@ -194,7 +291,8 @@ module.exports = class LibraryController {
         }
 
         // 条件请求：归档不变则页内容不变，可直接 304，翻页时省掉解压开销
-        const etag = `"${page.id}-${Math.round(archiveStat.mtimeMs)}-${Buffer.from(page.entryName).toString('base64').slice(0, 16)}"`
+        const etagBase = `${page.id}-${Math.round(archiveStat.mtimeMs)}-${Buffer.from(page.entryName).toString('base64').slice(0, 16)}`
+        const etag = `"${etagBase}${wantThumb ? '-t240' : ''}"`
         res.set({
           ETag: etag,
           'Last-Modified': new Date(archiveStat.mtimeMs).toUTCString(),
@@ -202,6 +300,26 @@ module.exports = class LibraryController {
         })
         if (req.headers['if-none-match'] === etag) {
           return res.status(304).end()
+        }
+
+        // 缩略图：解出原图 -> sharp 缩放 -> 写缓存后返回；失败退化为原图流
+        if (wantThumb && thumbPath) {
+          try {
+            const buf = await readPageBuffer(page)
+            const thumb = await toThumbBuffer(buf, 240)
+            if (thumb) {
+              try {
+                await fs.promises.mkdir(path.dirname(thumbPath), { recursive: true })
+                await fs.promises.writeFile(thumbPath, thumb)
+              } catch (e) {
+                logger.warn({ err: e, thumbPath }, '写入缩略图缓存失败')
+              }
+              res.type('image/webp')
+              return res.end(thumb)
+            }
+          } catch (e) {
+            logger.warn({ err: e, pageId: page.id }, '生成页面缩略图失败，回退原图')
+          }
         }
 
         res.type(page.mimeType || 'application/octet-stream')
@@ -223,6 +341,11 @@ module.exports = class LibraryController {
           }
         })
 
+        // 客户端断开（翻页很快时很常见）立刻销毁归档流，防句柄/内存泄漏
+        res.on('close', () => {
+          if (!stream.destroyed) stream.destroy()
+        })
+
         return stream.pipe(res)
       }
 
@@ -233,19 +356,42 @@ module.exports = class LibraryController {
         return res.status(404).json({ message: 'Image not found' })
       }
 
+      if (wantThumb && thumbPath) {
+        try {
+          const buf = await fs.promises.readFile(filepath)
+          const thumb = await toThumbBuffer(buf, 240)
+          if (thumb) {
+            try {
+              await fs.promises.mkdir(path.dirname(thumbPath), { recursive: true })
+              await fs.promises.writeFile(thumbPath, thumb)
+            } catch (e) {
+              logger.warn({ err: e, thumbPath }, '写入缩略图缓存失败')
+            }
+            res.type('image/webp')
+            return res.end(thumb)
+          }
+        } catch (e) {
+          logger.warn({ err: e, pageId: page.id }, '生成页面缩略图失败，回退原图')
+        }
+      }
+
       const fileExtension = path.extname(filepath).substring(1)
       res.type(`image/${fileExtension}`)
       const readStream = fs.createReadStream(filepath)
 
       readStream.on('error', e => {
         logger.error({ err: e }, 'Error reading image file')
-        res.status(500).json({ message: 'Error reading image file' })
+        if (!res.headersSent) res.status(500).json({ message: 'Error reading image file' })
+        else res.destroy(e)
+      })
+      res.on('close', () => {
+        if (!readStream.destroyed) readStream.destroy()
       })
 
       return readStream.pipe(res)
     } catch (e) {
       logger.error({ err: e }, 'Error in getOnePage Controller')
-      res.status(500).json({ message: 'Internal server error' })
+      if (!res.headersSent) res.status(500).json({ message: 'Internal server error' })
     }
   };
 
@@ -476,21 +622,64 @@ module.exports = class LibraryController {
   async getChapterCover (req, res) {
     const chapterId = req.params.id
     try {
-      const covers = await services.library.getChapterPages(chapterId)
-      // select 2nd page as cover
-      const cover = covers.filter(page => page.pageNumber === 1)
+      const storage = configManager.get('storagePath')
+      const cachePath = storage ? path.join(storage, 'chapter-covers', `${chapterId}.webp`) : null
 
-      const imagePath = cover[0]?.path
+      // 1) 磁盘缩略图缓存（直读式章节不再有独立封面文件）
+      if (cachePath && sendImageFileWithCache(req, res, cachePath, 'public, max-age=604800')) {
+        return
+      }
 
+      const pages = await services.library.getChapterPages(chapterId)
+      if (!pages || pages.length === 0) {
+        return sendImageFile(res, notFoundImagePath())
+      }
+      // 取第一页作为封面（先按 pageNumber 数值排序，兼容无序返回）
+      pages.sort((a, b) => Number(a.pageNumber) - Number(b.pageNumber))
+      const cover = pages.find(page => Number(page.pageNumber) === 1) || pages[0]
+
+      // 2) 直读式：从归档首页生成 320px webp 写入缓存
+      if (cover.archivePath && cover.entryName) {
+        try {
+          if (!fs.existsSync(cover.archivePath)) {
+            return sendImageFile(res, notFoundImagePath())
+          }
+          const buf = await readPageBuffer(cover)
+          const thumb = await toThumbBuffer(buf, 320)
+          if (thumb && cachePath) {
+            try {
+              await fs.promises.mkdir(path.dirname(cachePath), { recursive: true })
+              await fs.promises.writeFile(cachePath, thumb)
+            } catch (e) {
+              logger.warn({ err: e, cachePath }, '写入章节封面缓存失败')
+            }
+            res.set('Cache-Control', 'public, max-age=604800')
+            res.type('image/webp')
+            return res.end(thumb)
+          }
+          // sharp 不可用/失败：直接流式返回归档原图
+          const stream = await archive.openPageStream(cover.archivePath, cover.entryName)
+          stream.on('error', (e) => {
+            logger.warn({ err: e, entry: cover.entryName }, '章节封面流错误')
+            if (!res.headersSent) res.status(404).end()
+            else res.destroy(e)
+          })
+          res.on('close', () => { if (!stream.destroyed) stream.destroy() })
+          res.type(cover.mimeType || 'application/octet-stream')
+          return stream.pipe(res)
+        } catch (e) {
+          logger.warn({ err: e, chapterId }, '直读章节封面生成失败')
+          return sendImageFile(res, notFoundImagePath())
+        }
+      }
+
+      // 3) 兼容旧式落盘页面
+      const imagePath = cover.path
       if (imagePath && fs.existsSync(imagePath)) {
         res.status(200) // OK status
         return sendImageFile(res, imagePath)
-      } else {
-        // If no cover, send the default not found image.
-        const publicStorage = configManager.get('publicStorage')
-        const notFound = path.join(publicStorage, 'assets', 'images', 'notfound.png')
-        return sendImageFile(res, notFound)
       }
+      return sendImageFile(res, notFoundImagePath())
     } catch (e) {
       logger.error({ err: e }, `Failed to retrieve chapter cover for ID ${chapterId}`)
       res.status(500).send('Internal server error while fetching chapter cover')
@@ -645,7 +834,7 @@ module.exports = class LibraryController {
         // add a lastRead field to the manga; from stats table
         if (manga.readProgress > 0) {
           const status = await services.library.getMangaReadStatus(manga.slug)
-          manga.dataValues.lastRead = status.lastUpdated
+          manga.dataValues.lastRead = status?.lastUpdated || null
         }
       }
 
@@ -810,15 +999,16 @@ module.exports = class LibraryController {
    */
   async triggerScan (req, res) {
     const rootPath = req.body?.path
-    const wait = req.query.wait === '1' || req.body?.wait === true
+    const force = req.body?.force === true || req.body?.force === 'true' || req.body?.force === 1
+    const wait = req.query.wait === '1' || isTruthyFlag(req.body?.wait)
 
     if (libraryScan.isRunning()) {
-      return res.status(409).json({ message: '扫描已在进行中', running: libraryScan.isRunning() })
+      return res.status(409).json({ message: '扫描已在进行中', running: true })
     }
 
     const run = async () => {
-      if (rootPath) return await libraryScan.scanRoot(rootPath)
-      return await libraryScan.scanAll()
+      if (rootPath) return await libraryScan.scanRoot(rootPath, { force })
+      return await libraryScan.scanAll({ force })
     }
 
     try {
@@ -828,17 +1018,49 @@ module.exports = class LibraryController {
       // 后台执行，接口立即返回，前端轮询 status
       run().then(r => logger.info(`本地库: 后台扫描完成 ${JSON.stringify(r).slice(0, 300)}`))
         .catch(e => logger.error({ err: e }, '本地库: 后台扫描失败'))
-      return res.status(202).json({ started: true, path: rootPath || null })
+      return res.status(202).json({ started: true, path: rootPath || null, force })
     } catch (err) {
       logger.error({ err }, 'triggerScan failed.')
       res.status(500).json({ message: err.message })
     }
   }
 
-  /** 扫描状态（目录列表 + 归档状态计数） */
+  /**
+   * 重建封面/缩略图缓存。
+   * 默认异步（202），wait=1/true 时同步返回统计结果；正在运行时返回 409。
+   */
+  async rebuildCovers (req, res) {
+    const force = req.body?.force !== false && req.body?.force !== 'false' && req.body?.force !== 0
+    const wait = req.query.wait === '1' || isTruthyFlag(req.body?.wait)
+
+    if (libraryScan.isRunning()) {
+      return res.status(409).json({ message: '扫描/重建已在进行中', running: true })
+    }
+
+    try {
+      if (wait) {
+        return res.status(200).json(await libraryScan.rebuildCovers({ force }))
+      }
+      libraryScan.rebuildCovers({ force })
+        .then(r => logger.info(`本地库: 重建封面完成 ${JSON.stringify(r)}`))
+        .catch(e => logger.error({ err: e }, '本地库: 重建封面失败'))
+      return res.status(202).json({ started: true, force })
+    } catch (err) {
+      logger.error({ err }, 'rebuildCovers failed.')
+      res.status(500).json({ message: err.message })
+    }
+  }
+
+  /** 扫描状态（目录列表 + 归档状态计数 + 分页归档明细） */
   async getScanStatus (req, res) {
     try {
-      const data = await libraryScan.status()
+      const { page, size, status, search } = req.query
+      const data = await libraryScan.status({
+        page,
+        size,
+        filterStatus: status || undefined,
+        search: search || undefined
+      })
       res.status(200).json({ ...data, running: libraryScan.isRunning() })
     } catch (err) {
       logger.error({ err }, 'getScanStatus failed.')

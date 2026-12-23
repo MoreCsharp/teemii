@@ -141,9 +141,9 @@
                         {{ manga.canonicalTitle }}
                       </p>
                     </router-link>
-                    <p v-for="(author, index) in manga.authors.slice(0,2)" :key="index"
+                    <p v-for="(author, index) in (manga.authors || []).slice(0,2)" :key="index"
                        class="line-clamp-1 text-left text-xs tracking-tight text-main-500 dark:text-main-400">
-                      {{ author }}
+                      {{ storeHelpers.formatAuthor(author) }}
                     </p>
                   </div>
                 </li>

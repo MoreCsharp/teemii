@@ -47,6 +47,7 @@ router.route('/library/scan-roots/:id')
   .delete(libCtl.deleteScanRoot)
 router.route('/library/scan').post(libCtl.triggerScan)
 router.route('/library/scan/status').get(libCtl.getScanStatus)
+router.route('/library/rebuild-covers').post(libCtl.rebuildCovers)
 
 // chapters
 router.route('/chapters').get(libCtl.getAllChaptersManga)

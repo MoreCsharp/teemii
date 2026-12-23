@@ -1,31 +1,50 @@
-version: '3.8'
-
+# Teemii 纯本地版：单容器、单端口（8080）
+#
+# 构建与启动：
+#   docker compose up -d --build
+# 迁到飞牛 NAS 时，只需把整个项目目录（含 ./data）拷过去，再执行上面的命令即可。
+#
+# 说明：
+#   - 前端已由根目录 Dockerfile 的 frontend-builder 阶段构建并打进后端镜像，
+#     不再需要单独的 teemii-frontend / nginx 容器。
+#   - 后端同一端口同时提供 /api、/socket.io 与前端静态资源，
+#     所以只映射 8080:8080（不设 SOCKET_IO_PORT）。
 services:
-  teemii-frontend:
-    image: dokkaner/teemii-frontend:latest
-    #build: ./app
+  teemii:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: local
+    image: teemii-local:latest
+    container_name: teemii
+    restart: unless-stopped
     ports:
-      - "8080:80"
-    networks:
-      - teemii-network
-    environment:
-      - VITE_APP_TITLE=Teemii
-      - VITE_APP_PORT=80
-
-  teemii-backend:
-    image: dokkaner/teemii-backend:latest
-    #build: ./server
+      - "8080:8080"
     volumes:
-      - teemii-data:/data
-    networks:
-      - teemii-network
+      # 数据卷：sqlite 数据库、配置、日志、封面/缩略图等全部落在 /data
+      - ./data:/data
+      # 漫画目录（可选，按实际路径修改）：容器内路径 /manga，只读挂载。
+      # 挂好后在 Teemii 界面「设置 → 本地库 / 扫描目录」里添加 /manga 即可。
+      # - /path/to/manga:/manga:ro
     environment:
-      - EXPRESS_PORT=3000
-      - SOCKET_IO_PORT=1555
-
-networks:
-  teemii-network:
-    driver: bridge
-volumes:
-  teemii-data:
-    name: teemii-data
+      - TZ=Asia/Shanghai
+      - EXPRESS_PORT=8080
+      - TEEMII_DATA_PATH=/data
+      - TEEMII_FRONTEND_DIST=/app/frontend-dist
+      # 本地库定时扫描（每 10 分钟一次）
+      - TEEMII_SCAN_CRON=*/10 * * * *
+      # libvips 关闭向量化重采样，避免本机/部分 CPU 上缩略图全白
+      - VIPS_NOVECTOR=1
+      # 按需放宽/收紧归档读取并发（可选）
+      # - TEEMII_UNRAR_CONCURRENCY=4
+      # - TEEMII_7Z_CONCURRENCY=4
+    healthcheck:
+      test:
+        - CMD-SHELL
+        # 首启未完成 setup 时 /api 会返回 403，仍视为存活（只看是否 <500）
+        - node -e "fetch('http://127.0.0.1:8080/api/v1/ping').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s

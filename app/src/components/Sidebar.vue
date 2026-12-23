@@ -83,7 +83,7 @@
                                @click="mobileMenuOpen = false"
                                :class="[item.current ? 'bg-main-800 text-white' : 'text-main-100 hover:bg-main-800 hover:text-white', 'group flex items-center rounded-md px-3 py-2 text-sm font-medium']"
                                :aria-current="item.current ? 'page' : undefined">
-                    <component :is="heroIcons[item.icon]"
+                    <component :is="iconoir[item.icon]"
                                :class="[item.current ? 'text-white' : 'text-main-300 group-hover:text-white', 'mr-3 h-6 w-6']"
                                aria-hidden="true"/>
                     <span>{{ item.name }}</span>
@@ -168,7 +168,6 @@ export default {
         { name: t('navigation.home'), href: '/', primary: true, icon: 'HomeSimple', current: false },
         { name: t('navigation.library'), href: '/library', primary: true, icon: 'Folder', current: false },
         { name: t('navigation.collection'), href: '/mangas', primary: true, icon: 'BookStack', current: false },
-        { name: t('navigation.activity'), href: '/activity', primary: true, icon: 'Activity', current: false },
         { name: t('navigation.settings'), href: '/settings', primary: false, icon: 'Settings', current: false }
       ]
     })

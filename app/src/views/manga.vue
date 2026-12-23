@@ -10,15 +10,11 @@
 
   <div v-if="manga" :class="[modalActive ? 'blur-md' : 'blur-0']"
        class="relative mx-auto w-full overflow-visible">
-    <template v-if="manga.bannerImage?.anilist || manga.bannerImage?.kitsu">
-      <div class="relative w-full bg-contain bg-fixed bg-top bg-no-repeat md:py-12 lg:py-52"
-           :style="{'backgroundImage': `url(${storeHelpers.getMangaCover(mangaId, 1440, 403, 'banner')})`}">
-        <div
-            class="absolute bottom-0 left-0 h-24 w-full bg-gradient-to-t from-white to-transparent dark:from-darkMain-800"></div>
-      </div>
-    </template>
-
-    <div v-else class="sm:py-12 lg:py-24"></div>
+    <div class="relative w-full bg-contain bg-fixed bg-top bg-no-repeat md:py-12 lg:py-52"
+         :style="{ 'backgroundImage': `url(${storeHelpers.getMangaCover(mangaId, 1440, 403, 'banner')})` }">
+      <div
+          class="absolute bottom-0 left-0 h-24 w-full bg-gradient-to-t from-white to-transparent dark:from-darkMain-800"></div>
+    </div>
 
     <section class="relative -mt-16 overflow-hidden md:-mt-24 lg:-mt-52">
       <div class="container mx-auto">
@@ -36,7 +32,7 @@
               <p class="z-40 -mt-8 line-clamp-1 overflow-hidden text-center text-xs font-medium tracking-tighter
                text-light-100 shadow-main-900 text-shadow-sm dark:text-light-400">
                 {{ manga.primaryAltTitle }} - {{ manga.serialization }} {{ t('manga.published_by') }}
-                {{ manga.publishers[0] }}
+                {{ formatAuthor(mangaPublisher) }}
               </p>
             </div>
 
@@ -100,7 +96,7 @@
                   </span>
                 </template>
 
-                <span v-for="(genre, index) in manga.genres.slice(0,4)" :key="index"
+                <span v-for="(genre, index) in (manga.genres || []).slice(0,4)" :key="index"
                       class="inline-flex items-center rounded-full bg-main-100/50 px-2 py-1 text-xs lowercase
                        tracking-tight text-main-800 dark:bg-darkMain-500/50 dark:text-light-400 dark:ring-0">
                     {{ genre }}
@@ -117,17 +113,15 @@
               </article>
             </div>
 
-            <div v-if="isLoaded" class="my-4 mr-4 sm:col-span-1">
-              
-            </div>
+
 
             <div class="py-4">
               <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
                 <dl class="col-span-1">
                   <dt class="text-sm font-medium text-light-800 dark:text-light-500">{{ t('manga.authors') }}</dt>
-                  <dd v-for="(author, index) in manga.authors?.slice(0,1)" :key="index"
+                  <dd v-for="(author, index) in (manga.authors || []).slice(0,2)" :key="index"
                       class="mt-1 text-sm text-main-900 dark:text-light-400">
-                    {{ author }}
+                    {{ formatAuthor(author) }}
                   </dd>
                 </dl>
                 <dl class="col-span-1">
@@ -212,7 +206,7 @@
                   <div class="flex w-4/5 justify-start px-3">
                     <span class="flex gap-x-2 rounded-md">
                       <template
-                          v-for="(action, index) in [{ tip: t('general.bookmark'), click: switchBookmark, condition: manga.bookmark, icon: 'BookmarkIcon' }, { tip: t('general.mark_as_read'), click: switchReaded, condition: manga.readed, icon: 'EyeIcon' }, { tip: t('general.monitor'), click: switchMonitor, condition: manga.monitor, icon: 'CheckBadgeIcon' }]"
+                          v-for="(action, index) in [{ tip: t('general.bookmark'), click: switchBookmark, condition: manga.bookmark, icon: 'BookmarkIcon' }, { tip: t('general.mark_as_read'), click: switchReaded, condition: manga.readed, icon: 'EyeIcon' }]"
                           :key="index">
                         <button type="button" :data-tip="action.tip" @click="action.click"
                                 class="tooltip tooltip-top relative inline-flex cursor-pointer items-center rounded-md
@@ -229,9 +223,12 @@
                     </span>
                   </div>
 
-                  <div class="basis-1/3 px-3 text-right">
+                  <div class="flex basis-1/3 items-center justify-end gap-2 px-3">
+                    <TBaseButton :rounded="true" size="sm" variant="secondary" @click="openEditModal()">
+                      {{ t('manga.edit_info') }}
+                    </TBaseButton>
                     <TBaseDropDownMenu iconOnly>
-                      <TBaseMenuItem :menuClick="() => removeManga()" caption="Delete this manga" icon="TrashIcon"/>
+                      <TBaseMenuItem :menuClick="() => removeManga()" :caption="t('manga.delete_manga')" icon="TrashIcon"/>
                     </TBaseDropDownMenu>
                   </div>
                 </div>
@@ -311,104 +308,58 @@
         <!-- end tabs -->
 
       </div>
-      <template>
-        <TBaseModal :show="false" size="lg">
-          <template #header>
-            <div class="flex w-full overflow-y-auto whitespace-nowrap">
-              <div class="flex flex-wrap items-center justify-between sm:flex-nowrap">
-                <h3 class="mr-2 text-xs font-medium uppercase tracking-widest text-main-400 dark:text-darkLight-50">
-                  {{ manga.canonicalTitle }} - {{ selectedChapter.chapter }}
-                  {{ selectedChapter.titles.en_us }}
-                </h3>
-                <div v-if="selectedChapter.state !== 3"
-                     class="inline-flex items-center rounded-md bg-red-100 px-2 py-1 text-xs font-medium text-red-600
-                    dark:bg-red-100 dark:text-red-600">
-                  {{ t('general.missing') }}
-                </div>
-                <div v-else class="inline-flex gap-x-2">
-                  <span class="inline-flex items-center rounded-md bg-green-100 px-2 py-1 text-xs font-medium text-green-700
-                  dark:bg-green-100 dark:text-green-700">
-                    {{ t('general.downloaded') }}
-                  </span>
-                  <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium text-main-700
-                    dark:text-darkLight-300">
-                  <component :is="heroIcons['BookOpenIcon']"
-                             class="m-1 h-3 w-3 cursor-pointer text-main-500 dark:text-darkAccent-400"
-                  />
-                  {{ selectedChapter.pages }} {{ t('general.pages') }}
-                  </span>
-                  <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium text-main-700
-                    dark:text-darkLight-300">
-                  <component
-                      :is="heroIcons['LanguageIcon']"
-                      class="m-1 h-3 w-3 cursor-pointer text-main-500 dark:text-darkAccent-400"
-                  />
-                    {{ selectedChapter.dlSource?.lang?.toUpperCase() }}
-                  </span>
-                  <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium text-main-700
-                   dark:text-darkLight-300">
-                    <component :is="heroIcons['FolderIcon']"
-                               class="m-1 h-3 w-3 cursor-pointer text-main-500 dark:text-darkAccent-400"
-                    />
-                    {{ selectedChapter.dlSource?.local }}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div class="mt-4 sm:ml-16 sm:mt-0 sm:flex-none">
-              <component
-                  :is="heroIcons['XMarkIcon']"
-                  class="h-6 w-6 cursor-pointer text-main-500 dark:text-darkAccent-400"
-                  @click="closeChapterModal()"
-              />
-            </div>
-          </template>
-
-          <div class="mx-6 mb-6 flow-root dark:bg-darkMain-800">
-            <div
-                class="max-h-96 overflow-auto scrollbar-thin scrollbar-track-light-300 scrollbar-thumb-main-500">
-              <table class="min-w-full divide-y divide-darkMain-300" aria-describedby="sources list">
-                <thead class="text-xs dark:bg-darkMain-800 dark:text-light-500">
-                <tr class="h-[48px]">
-                  <th scope="col" class="border-main-300 dark:border-none">{{ t('manga.source') }}</th>
-                  <th scope="col" class="hidden sm:table-cell">{{ t('manga.group_scan') }}</th>
-                  <th scope="col" class="">{{ t('manga.language') }}</th>
-                  <th scope="col" class="hidden sm:table-cell">{{ t('general.votes') }}</th>
-                  <th scope="col" class="hidden sm:table-cell">{{ t('general.pages') }}</th>
-                  <th scope="col" class="">{{ t('general.title') }}</th>
-                  <th scope="col" class="hidden sm:table-cell">{{ t('general.version') }}</th>
-                  <th scope="col" class="hidden sm:table-cell">{{ t('activity.last_updated') }}</th>
-                  <th scope="col" class=""></th>
-                  <th scope="col" class=""></th>
-                </tr>
-                </thead>
-                <tbody class="mx-3 text-xs dark:text-light-400">
-                <tr v-for="(data, index) in selectedChapter.metadata" :key="index"
-                    class="group h-[32px] hover:rounded-lg hover:bg-main-50 dark:hover:bg-darkAccent-700">
-                  <td class="">{{ data.source }}</td>
-                  <td class="hidden sm:table-cell">{{ data.groupScan }}</td>
-                  <td>{{ data.lang?.slice(0, 2) }}</td>
-                  <td class="hidden sm:table-cell">{{ data.votes }}</td>
-                  <td class="hidden sm:table-cell">{{ data.pages }}</td>
-                  <td>{{ data.title }}</td>
-                  <td class="hidden sm:table-cell">{{ data.version }}</td>
-                  <td class="hidden sm:table-cell">{{ formatDateTime(data.lastUpdated) }}</td>
-                  <td>
-                    <component v-if="data.id === selectedChapter.dlSource?.id" :is="heroIcons['CheckIcon']"
-                               class="h-4 w-4 cursor-pointer text-main-500 dark:text-darkAccent-400"/>
-                  </td>
-                  <td>
-                    <component :is="heroIcons['ArrowDownTrayIcon']"
-                               class="h-4 w-4 cursor-pointer text-accent-500 dark:text-darkAccent-400"
-                               @click="userDownloadChapter(selectedChapter, data.id)"/>
-                  </td>
-                </tr>
-                </tbody>
-              </table>
-            </div>
+      <!-- 编辑信息弹窗 -->
+      <TBaseModal :show="editModalOpen" size="md" @close="closeEditModal()">
+        <template #header>
+          <div class="flex w-full items-center justify-between">
+            <h3 class="text-sm font-medium uppercase tracking-widest text-main-400 dark:text-darkLight-50">
+              {{ t('manga.edit_info') }}
+            </h3>
+            <component :is="heroIcons['XMarkIcon']"
+                       class="h-6 w-6 cursor-pointer text-main-500 dark:text-darkAccent-400"
+                       @click="closeEditModal()"/>
           </div>
-        </TBaseModal>
-      </template>
+        </template>
+
+        <div class="mx-6 mb-6 space-y-4 dark:bg-darkMain-800">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TBaseInputGroup :label="t('manga.edit_title')">
+              <TBaseInput v-model="editForm.canonicalTitle" placeholder="Title"/>
+            </TBaseInputGroup>
+            <TBaseInputGroup :label="t('manga.edit_year')">
+              <TBaseInput v-model="editForm.startYear" type="number" placeholder="2024"/>
+            </TBaseInputGroup>
+          </div>
+
+          <TBaseInputGroup :label="t('manga.edit_authors')" :help-text="t('manga.edit_list_hint')">
+            <TBaseInput v-model="editForm.authors" placeholder="Author A, Author B"/>
+          </TBaseInputGroup>
+
+          <TBaseInputGroup :label="t('manga.edit_genres')" :help-text="t('manga.edit_list_hint')">
+            <TBaseInput v-model="editForm.genres" placeholder="Action, Comedy"/>
+          </TBaseInputGroup>
+
+          <TBaseInputGroup :label="t('manga.edit_tags')" :help-text="t('manga.edit_list_hint')">
+            <TBaseInput v-model="editForm.tags" placeholder="tag1, tag2"/>
+          </TBaseInputGroup>
+
+          <TBaseInputGroup :label="t('manga.edit_description')">
+            <textarea v-model="editForm.description" rows="5"
+                      class="block w-full rounded-md border border-main-300 bg-white px-3 py-2 text-sm
+                      text-main-900 placeholder-main-300 focus:border-accent-500 focus:outline-none focus:ring-accent-500
+                      dark:border-darkLight-400 dark:bg-darkAccent-500 dark:text-light-200"></textarea>
+          </TBaseInputGroup>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <TBaseButton :rounded="true" size="sm" variant="secondary" :disabled="savingMeta" @click="closeEditModal()">
+              {{ t('general.cancel') }}
+            </TBaseButton>
+            <TBaseButton :rounded="true" size="sm" variant="primary" :disabled="savingMeta" @click="saveMangaMetadata()">
+              {{ t('general.save') }}
+            </TBaseButton>
+          </div>
+        </div>
+      </TBaseModal>
     </section>
 
   </div>
@@ -434,6 +385,8 @@ import Fuse from 'fuse.js'
 import libraryAPI from '@/api/library'
 import TBaseButton from '@/components/base/TBaseButton.vue'
 import { pageTitle } from '@/global.js'
+import TBaseInput from '@/components/base/TBaseInput.vue'
+import TBaseInputGroup from '@/components/base/TBaseInputGroup.vue'
 import TBaseMenuItem from '@/components/base/TBaseMenuItem.vue'
 import TBaseDropDownMenu from '@/components/base/TBaseDropDownMenu.vue'
 import { useChapterDotStateClass } from '@/composables/useUXHelpers'
@@ -444,6 +397,8 @@ export default {
     TBaseDropDownMenu,
     TBaseMenuItem,
     TBaseButton,
+    TBaseInput,
+    TBaseInputGroup,
     heroIcons,
     TransitionChild,
     TransitionRoot,
@@ -481,12 +436,37 @@ export default {
       e.target.src = 'https://via.placeholder.com/24x24'
     }
 
+    function sortedReadableChapters () {
+      const list = [...(mangaChapters.value || [])]
+      list.sort((a, b) => {
+        const na = parseFloat(a.chapter)
+        const nb = parseFloat(b.chapter)
+        if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb
+        return String(a.chapter || '').localeCompare(String(b.chapter || ''), undefined, { numeric: true })
+      })
+      // 优先可用（已就绪）的章节
+      const readable = list.filter(c => c.state === 3)
+      return readable.length ? readable : list
+    }
+
     function continueReading () {
-      const lastChapter = mangaChapters.value.find((chapter) => chapter.chapter === manga.value.readStatus.lastChapter)
-      if (lastChapter.id) {
-        router.push({
-          name: 'Chapter', params: { id: lastChapter.id, page: manga.value.readStatus.lastPage }
-        })
+      const readStatus = manga.value?.readStatus || null
+      const all = sortedReadableChapters()
+
+      if (readStatus && readStatus.lastChapter) {
+        const lastChapter = all.find((chapter) => chapter.chapter === readStatus.lastChapter) ||
+          (mangaChapters.value || []).find((chapter) => chapter.chapter === readStatus.lastChapter)
+        if (lastChapter?.id) {
+          const page = Math.max(1, Number(readStatus.lastPage) || 1)
+          router.push({ name: 'Chapter', params: { id: lastChapter.id, page } })
+          return
+        }
+      }
+
+      // 无阅读进度：跳到章节号最小的第一话第 1 页
+      const firstChapter = all[0]
+      if (firstChapter?.id) {
+        router.push({ name: 'Chapter', params: { id: firstChapter.id, page: 1 } })
       }
     }
 
@@ -557,7 +537,6 @@ export default {
     const mangaUserScore = ref(0)
     const ambient = ref(null)
     const selected = reactive({ open: false, data: null })
-    const selectedChapter = ref(null)
 
     const averageReleaseIntervalTip = (manga) => {
       if (manga) { return `Computed average release interval ±${manga.averageReleaseInterval} days` } else { return '' }
@@ -613,10 +592,6 @@ export default {
       }
     }
 
-    async function switchMonitor () {
-      await mangasStore.updateMangaMonitor(mangaId)
-    }
-
     async function switchBookmark () {
       await mangasStore.updateMangaBookmark(mangaId)
     }
@@ -631,48 +606,6 @@ export default {
       } else {
         return 'inline-flex items-center rounded-md dark:bg-darkLight-500/50 dart:text-red-200 dark:ring-0 bg-red-50/50 px-2 py-1 text-xs font-medium tracking-tight text-red-700 ring-1 ring-inset ring-red-600/20'
       }
-    }
-
-    function showChapterModal (chapter) {
-      modalActive.value = true
-      selectedChapter.value = chapter
-    }
-
-    async function userValidationDeleteChapterPages () {
-      const payload = {
-        title: t('manga.chapter_replace'),
-        message: t('manga.chapter_replace_confirm'),
-        yesLabel: t('general.yes'),
-        noLabel: t('general.no'),
-        variant: 'danger',
-        hideNoButton: false
-      }
-      return dialogStore.openDialog(payload)
-    }
-
-    async function userDownloadChapter (chapter, sourceId) {
-      const needUserApproval = (sourceId && selectedChapter.value.state !== 0) || (!sourceId && chapter.state !== 0)
-      let go = true
-      if (needUserApproval) {
-        go = await userValidationDeleteChapterPages()
-      }
-
-      if (go) {
-        modalActive.value = false
-        selectedChapter.value = null
-        await mangasStore.prepareChapterForDownload(chapter.id)
-        await storeHelpers.downloadChapter(mangaId, chapter.id, sourceId)
-
-        notificationsStore.showNotification({
-          title: t('manga.chapter_pending_download'),
-          message: manga.value.canonicalTitle + ' - ' + chapter.chapter + t('manga.chapter_pending_message'),
-          type: 'success'
-        })
-      }
-    }
-
-    function closeChapterModal () {
-      modalActive.value = false
     }
 
     const classCover = computed(() => {
@@ -694,6 +627,81 @@ export default {
         userRating: parseFloat(mangaUserScore.value)
       }
       return await libraryAPI.postManga(mangaId, mangaUpdate)
+    }
+
+    const mangaPublisher = computed(() => {
+      const publishers = manga.value?.publishers || []
+      return publishers[0] || ''
+    })
+
+    const formatAuthor = (author) => storeHelpers.formatAuthor(author)
+
+    // ---- 编辑信息 ----
+    const editModalOpen = ref(false)
+    const savingMeta = ref(false)
+    const editForm = reactive({
+      canonicalTitle: '',
+      authors: '',
+      startYear: '',
+      genres: '',
+      tags: '',
+      description: ''
+    })
+
+    function splitList (value) {
+      return String(value || '').split(/[,，]/).map(v => v.trim()).filter(Boolean)
+    }
+
+    function openEditModal () {
+      const m = manga.value || {}
+      editForm.canonicalTitle = m.canonicalTitle || ''
+      editForm.authors = storeHelpers.formatAuthors(m.authors)
+      editForm.startYear = m.startYear ?? ''
+      editForm.genres = (m.genres || []).join(', ')
+      editForm.tags = (m.tags || []).join(', ')
+      editForm.description = storeHelpers.getMangaDescription(m) === 'No description available.'
+        ? ''
+        : storeHelpers.getMangaDescription(m)
+      editModalOpen.value = true
+    }
+
+    function closeEditModal () {
+      editModalOpen.value = false
+    }
+
+    async function saveMangaMetadata () {
+      if (savingMeta.value) return
+      savingMeta.value = true
+      const description = editForm.description || ''
+      const payload = {
+        canonicalTitle: editForm.canonicalTitle.trim(),
+        authors: splitList(editForm.authors),
+        startYear: editForm.startYear === '' ? null : Number(editForm.startYear),
+        genres: splitList(editForm.genres),
+        tags: splitList(editForm.tags),
+        description: { ...(manga.value?.description || {}), en_us: description },
+        synopsis: { ...(manga.value?.synopsis || {}), en: description }
+      }
+      try {
+        const res = await libraryAPI.postManga(mangaId, payload)
+        if (res.success) {
+          editModalOpen.value = false
+          await mangasStore.fetchManga(mangaId)
+          notificationsStore.showNotification({
+            title: t('manga.edit_saved'),
+            message: payload.canonicalTitle || '',
+            type: 'success'
+          })
+        } else {
+          notificationsStore.showNotification({
+            title: t('manga.edit_failed'),
+            message: res.message || '',
+            type: 'error'
+          })
+        }
+      } finally {
+        savingMeta.value = false
+      }
     }
 
     ambient.value = new Ambient({
@@ -728,7 +736,6 @@ export default {
       continueReading,
       switchReaded,
       switchBookmark,
-      switchMonitor,
       manga,
       ownedChapters,
       formatDateTime,
@@ -744,10 +751,14 @@ export default {
       onUpdateManga,
       averageReleaseIntervalTip,
       classCover,
-      userDownloadChapter,
-      closeChapterModal,
-      selectedChapter,
-      modalActive,
+      mangaPublisher,
+      formatAuthor,
+      editModalOpen,
+      editForm,
+      savingMeta,
+      openEditModal,
+      closeEditModal,
+      saveMangaMetadata,
       lastChapters,
       removeManga,
       heroIcons,
@@ -758,7 +769,7 @@ export default {
       isLoaded,
       pagination,
       chaptersCount,
-      showChapterModal
+      modalActive
     }
   }
 }

@@ -350,9 +350,15 @@ export const useMangaStore = defineStore('manga', {
           this.lastManga = this.manga
           this.updatedAt = Date.now()
           this.manga = res.body
-          // remove links from description
-          this.manga.description.en = this.manga.description.en_us.replace(/https?:\/\/\S+/g, '')
-          this.manga.description.fr = this.manga.description.fr_fr.replace(/https?:\/\/\S+/g, '')
+          // remove links from description (description/synopsis 可能为空或缺少 en_us/fr_fr)
+          this.manga.description = this.manga.description || {}
+          this.manga.synopsis = this.manga.synopsis || {}
+          const stripLinks = (text) => {
+            if (typeof text !== 'string') return ''
+            return text.replace(/https?:\/\/\S+/g, '')
+          }
+          this.manga.description.en = stripLinks(this.manga.description.en_us || this.manga.description.en || '')
+          this.manga.description.fr = stripLinks(this.manga.description.fr_fr || this.manga.description.fr || '')
 
           this.suggestions = []
         } else {

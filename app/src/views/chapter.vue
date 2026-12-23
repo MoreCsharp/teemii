@@ -66,8 +66,8 @@
                          ref="gridContainer">
                       <div v-for="item in pages" :key="item.id" :id="item.pageNumber"
                            class="cursor-pointer overflow-hidden rounded-lg">
-                        <img class="h-auto max-w-full rounded-lg" :src="getPage(item.id)" :alt="item.pageNumber"
-                             :id="`tb-${item.pageNumber}`"
+                        <img class="h-auto max-w-full rounded-lg" :src="getPageThumb(item.id)" :alt="item.pageNumber"
+                             :id="`tb-${item.pageNumber}`" loading="lazy"
                              :class="previewThumbClass(Number(item.pageNumber))"
                              @click="gotoPage(Number(item.pageNumber), false)">
                       </div>
@@ -140,6 +140,11 @@
                       class="inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
                 <component :is="viewer.fitMode.icon" class="mx-auto h-5 w-5" aria-hidden="true"/>
               </button>
+              <button @click="toggleReadingDirection()"
+                      :data-tip="readingDirection === 'rtl' ? 'RTL' : 'LTR'"
+                      class="tooltip tooltip-bottom inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
+                <component :is="ArrowsRightLeftIcon" class="mx-auto h-5 w-5" aria-hidden="true"/>
+              </button>
               <button @click="toggleFullScreen()"
                       class="inline-flex h-8 w-8 items-center justify-center gap-x-2 rounded-full border border-transparent text-sm font-semibold text-white hover:bg-main-100 hover:text-accent-500 disabled:pointer-events-none disabled:opacity-50">
                 <component :is="ComputerDesktopIcon" class="mx-auto h-5 w-5" aria-hidden="true"/>
@@ -165,8 +170,8 @@
                ref="gridContainer">
             <div v-for="item in pages" :key="item.id" :id="item.pageNumber"
                  class="cursor-pointer overflow-hidden rounded-lg">
-              <img class="h-auto max-w-full rounded-lg" :src="getPage(item.id)" :alt="item.pageNumber"
-                   :id="`tb-${item.pageNumber}`"
+              <img class="h-auto max-w-full rounded-lg" :src="getPageThumb(item.id)" :alt="item.pageNumber"
+                   :id="`tb-${item.pageNumber}`" loading="lazy"
                    :class="previewThumbClass(Number(item.pageNumber))"
                    @click="gotoPage(Number(item.pageNumber), false)"
               >
@@ -224,12 +229,15 @@
           <button @click="changeFitMode(viewer.fitMode)" class="toolbar-button">
             <component :is="viewer.fitMode.icon" class="h-5 w-5" aria-hidden="true"/>
           </button>
+          <button @click="toggleReadingDirection()" class="toolbar-button"
+                  :data-tip="readingDirection === 'rtl' ? 'RTL' : 'LTR'">
+            <component :is="ArrowsRightLeftIcon" class="h-5 w-5" aria-hidden="true"/>
+          </button>
           <!-- End Toolbar -->
         </div>
       </div>
 
-      <div tabindex="0" id="viewer" class="relative flex h-full w-full items-center justify-center"
-           @keydown.down.prevent="onKeyDown" @keydown.up.prevent="onKeyUp">
+      <div tabindex="0" id="viewer" class="relative flex h-full w-full items-center justify-center">
         <div class="grid grid-cols-1 overflow-auto">
           <!-- Only render one section based on the page mode -->
           <div id="divPageView"
@@ -274,21 +282,21 @@
           <div ref="pagesRef">
             <!-- double view -->
             <section v-show="viewer.pageMode.id === 1 && viewer.currItem?.pageNumber > 1" class="flex overflow-hidden">
-              <!-- prev -->
-              <div class="relative z-10 flex-1 cursor-pointer" @click="prevPage(2)">
-                <div class="sticky top-0" :id="`page-${viewer.currItem?.pageNumber}`">
-                  <page v-if="viewer.currItem" :index="viewer.currItem?.pageNumber"
-                        :source="getPage(viewer.nextcurrItem?.id)"
+              <!-- 左半屏（LTR 为上一页，RTL 为下一页） -->
+              <div class="relative z-10 flex-1 cursor-pointer" @click="onHalfClick('left')">
+                <div class="sticky top-0" :id="`page-${leftPairItem?.pageNumber}`">
+                  <page v-if="leftPairItem" :index="leftPairItem?.pageNumber"
+                        :source="getPage(leftPairItem?.id)"
                         :classDesc="viewer.class"
                         loading="lazy"></page>
                 </div>
               </div>
 
-              <!-- next -->
-              <div class="relative z-10 flex-1 cursor-pointer" @click="nextPage(2)">
-                <div class="sticky top-0" :id="`page-${viewer.currItem?.pageNumber}`">
-                  <page v-if="viewer.nextcurrItem" :index="viewer.nextcurrItem?.pageNumber"
-                        :source="getPage(viewer.currItem?.id)"
+              <!-- 右半屏（LTR 为下一页，RTL 为上一页） -->
+              <div class="relative z-10 flex-1 cursor-pointer" @click="onHalfClick('right')">
+                <div class="sticky top-0" :id="`page-${rightPairItem?.pageNumber}`">
+                  <page v-if="rightPairItem" :index="rightPairItem?.pageNumber"
+                        :source="getPage(rightPairItem?.id)"
                         :classDesc="viewer.class"
                         loading="lazy"></page>
                 </div>
@@ -297,17 +305,19 @@
 
             <section v-show="viewer.pageMode.id === 1 && viewer.currItem?.pageNumber === 1"
                      class="h-screen overflow-hidden">
-              <div class="absolute right-0 top-0 z-10 w-1/2 cursor-pointer" @click="nextPage(1)"
-                   :id="`page-${viewer.currItem?.pageNumber}`">
+              <div class="absolute top-0 z-10 w-1/2 cursor-pointer" :class="readingDirection === 'rtl' ? 'left-0' : 'right-0'"
+                   @click="nextPage(1)" :id="`page-${viewer.currItem?.pageNumber}`">
                 <page :index="viewer.currItem?.pageNumber" :source="getPage(viewer.currItem?.id)"
                       :classDesc="viewer.class" loading="lazy"></page>
               </div>
             </section>
 
             <section v-show="viewer.pageMode.id === 0">
-              <div class="absolute left-0 top-0 z-10 h-full w-1/2 cursor-pointer" @click="prevPage(1)"></div>
-              <div class="absolute right-0 top-0 z-10 h-full w-1/2 cursor-pointer" @click="nextPage(1)"
-                   :id="`page-${viewer.currItem?.pageNumber}`"></div>
+              <!-- 点击区：LTR 左=上一页/右=下一页；RTL 左=下一页/右=上一页 -->
+              <div class="absolute left-0 top-0 z-10 h-full w-1/2 cursor-pointer"
+                   @click="onHalfClick('left')"></div>
+              <div class="absolute right-0 top-0 z-10 h-full w-1/2 cursor-pointer"
+                   @click="onHalfClick('right')" :id="`page-${viewer.currItem?.pageNumber}`"></div>
               <page :index="viewer.currItem?.pageNumber" :source="getPage(viewer.currItem?.id)"
                     :classDesc="viewer.class"
                     loading="lazy"></page>
@@ -344,6 +354,7 @@ import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessu
 import { useChapterStore } from '@/stores/chaptersStore.js'
 import {
   ArrowUpCircleIcon,
+  ArrowsRightLeftIcon,
   Bars3Icon, XMarkIcon,
   BookOpenIcon,
   RectangleStackIcon,
@@ -385,10 +396,30 @@ const viewer = reactive({})
 viewer.pageMode = pageModes[2]
 viewer.fitMode = fitModes[0]
 viewer.class = 'lazyload mx-auto img'
-viewer.currentPage = route.params.page || 1
+function normalizePage (value) {
+  const n = parseInt(value, 10)
+  if (isNaN(n) || n < 1) return 1
+  return n
+}
+viewer.currentPage = normalizePage(route.params.page)
 viewer.progression = 0
 viewer.currItem = {}
 viewer.nextcurrItem = {}
+
+// --- 阅读方向（LTR / RTL），持久化到 localStorage
+const DIRECTION_KEY = 'teemii:readingDirection'
+const readingDirection = ref(
+  (typeof localStorage !== 'undefined' && localStorage.getItem(DIRECTION_KEY)) === 'rtl' ? 'rtl' : 'ltr'
+)
+
+function toggleReadingDirection () {
+  readingDirection.value = readingDirection.value === 'rtl' ? 'ltr' : 'rtl'
+  try {
+    localStorage.setItem(DIRECTION_KEY, readingDirection.value)
+  } catch (e) {
+    // ignore storage errors
+  }
+}
 
 // UX - functions
 const checkScroll = () => {
@@ -497,6 +528,10 @@ async function onUpdateChapter () {
 
 function getPage (id) {
   return `/api/v1/pages/${id}`
+}
+
+function getPageThumb (id) {
+  return `/api/v1/pages/${id}?thumb=1`
 }
 
 const changePageMode = (current) => {
@@ -627,45 +662,84 @@ const scrollTo = (scrollerId, targetId) => {
   scroller.scrollBy({ top: scrollDelta, behavior: 'smooth' })
 }
 
-const onKeyDown = () => {
-  // case page mode: single
-  if (viewer.pageMode.id === 0) {
-    nextPage(1)
-  } else if (viewer.pageMode.id === 1) {
-    // case page mode: double
-    if (viewer.currentPage % 2 === 0) {
-      nextPage(2)
+// 双页模式的两页配对：LTR 左=当前页 右=下一页；RTL 左=下一页 右=当前页
+const leftPairItem = computed(() => {
+  if (readingDirection.value === 'rtl') return viewer.nextcurrItem
+  return viewer.currItem
+})
+
+const rightPairItem = computed(() => {
+  if (readingDirection.value === 'rtl') return viewer.currItem
+  return viewer.nextcurrItem
+})
+
+// 点击屏幕左右半区：按阅读方向映射到上一页/下一页
+function onHalfClick (side) {
+  const isNext = readingDirection.value === 'rtl' ? side === 'left' : side === 'right'
+  if (viewer.pageMode.id === 1) {
+    if (isNext) {
+      if (viewer.currentPage % 2 === 0) nextPage(2)
+      else nextPage(1)
     } else {
-      nextPage(1)
+      if (viewer.currentPage % 2 === 1) prevPage(2)
+      else prevPage(1)
     }
-  } else {
-    // case page mode: long strip
-    const scroller = document.getElementById('divPageView')
-    scroller.scrollBy({ top: 100, behavior: 'smooth' })
+    return
   }
+  if (isNext) nextPage(1)
+  else prevPage(1)
 }
 
-const onKeyUp = () => {
-  // case page mode: single
-  if (viewer.pageMode.id === 0) {
-    prevPage(1)
-  } else if (viewer.pageMode.id === 1) {
-    // case page mode: double
-    if (viewer.currentPage % 2 === 1) {
-      prevPage(2)
+// 通用翻页（键盘/方向）
+function flipPage (isNext) {
+  if (viewer.pageMode.id === 1) {
+    if (isNext) {
+      if (viewer.currentPage % 2 === 0) nextPage(2)
+      else nextPage(1)
     } else {
-      prevPage(1)
+      if (viewer.currentPage % 2 === 1) prevPage(2)
+      else prevPage(1)
     }
-  } else {
-    // case page mode: long strip
+    return
+  }
+  if (viewer.pageMode.id === 2) {
     const scroller = document.getElementById('divPageView')
-    scroller.scrollBy({ top: -100, behavior: 'smooth' })
+    if (scroller) scroller.scrollBy({ top: isNext ? 100 : -100, behavior: 'smooth' })
+    return
+  }
+  if (isNext) nextPage(1)
+  else prevPage(1)
+}
+
+// 键盘事件：ArrowLeft/ArrowRight 按阅读方向映射为上一页/下一页
+function onArrowKey (key) {
+  const forwardKey = readingDirection.value === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
+  flipPage(key === forwardKey)
+}
+
+const onKeyDown = (event) => {
+  const tag = event?.target?.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || event?.target?.isContentEditable) return
+
+  if (event?.key === 'ArrowLeft' || event?.key === 'ArrowRight') {
+    event.preventDefault?.()
+    onArrowKey(event.key)
+    return
+  }
+  if (event?.key === 'ArrowDown') {
+    event.preventDefault?.()
+    flipPage(true)
+    return
+  }
+  if (event?.key === 'ArrowUp') {
+    event.preventDefault?.()
+    flipPage(false)
   }
 }
 
 const focusOnViewer = () => {
-  const viewer = document.getElementById('viewer')
-  viewer.focus()
+  const el = document.getElementById('viewer')
+  el?.focus?.()
 }
 
 function toggleFullScreen () {
@@ -680,6 +754,8 @@ function toggleFullScreen () {
 onMounted(() => {
   chapterStore.fetchChapter(chapterId)
 
+  window.addEventListener('keydown', onKeyDown)
+
   chapterStore.fetchChapterPages(chapterId).then(() => {
     isLoaded.value = true
     viewer.totalPages = pagesCount.value
@@ -687,10 +763,14 @@ onMounted(() => {
     viewer.nextcurrItem = pages.value[1]
     viewer.pageId = pages.value[0].id
     viewer.progression = Math.round((chapter.value.readProgress * pagesCount.value) / 100)
-    viewer.currentPage = route.params.page
+
+    // 归一化 route.params.page：< 1 或 NaN 都视为第 1 页
+    let page = normalizePage(route.params.page)
+    if (viewer.totalPages && page > viewer.totalPages) page = viewer.totalPages
+    viewer.currentPage = page
 
     setTimeout(() => {
-      gridContainer.value.addEventListener('scroll', checkScroll)
+      gridContainer.value?.addEventListener('scroll', checkScroll)
       checkScroll()
       lazyLoad(1)
       focusOnViewer()
@@ -701,6 +781,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  gridContainer.value.removeEventListener('scroll', checkScroll)
+  gridContainer.value?.removeEventListener('scroll', checkScroll)
+  window.removeEventListener('keydown', onKeyDown)
 })
 </script>

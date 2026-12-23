@@ -472,11 +472,7 @@ const notificationsStore = useNotificationStore()
 const bindings = reactive({})
 const backupData = reactive({ data: [] })
 const jobMap = {
-  maintenanceScheduler: 'maintenanceQueue',
-  libraryUpdateScheduler: 'libraryUpdateQueue',
-  computeReadingScheduler: 'computeReadingQueue',
-  computeSuggesterScheduler: 'computeSuggesterQueue',
-  scrobblersScheduler: 'scrobblersQueue'
+  localScanScheduler: 'localScan'
 }
 
 async function userValidationBackupRestore () {
@@ -720,35 +716,40 @@ async function downloadLogs () {
 }
 
 const executeJob = async (scheduler) => {
-  const forQueue = jobMap[scheduler.name]
+  // 本地扫描调度器：直接触发一次扫描
+  if (scheduler?.name === 'localScanScheduler') {
+    const res = await libraryAPI.triggerScan()
+    if (res.success) {
+      notificationsStore.showNotification({
+        title: t('settings.job_on_demand'),
+        message: t('settings.job_on_demand_desc'),
+        type: 'success'
+      })
+    } else {
+      notificationsStore.showNotification({
+        title: t('settings.job_on_demand'),
+        message: res.message || t('settings.job_not_found_desc'),
+        type: 'error'
+      })
+    }
+    return
+  }
+
+  const forQueue = jobMap[scheduler?.name]
   if (!forQueue) {
     notificationsStore.showNotification({
       title: t('settings.job_not_found'),
-      message: t('settings.job_not_found_desc.'),
+      message: t('settings.job_not_found_desc'),
       type: 'error'
     })
     return
   }
 
-  const job = {
-    for: forQueue,
-    options: {
-      maxRetries: 1,
-      retryInterval: 1000 * 5, // 5 seconds
-      timeout: 1000 * 60 * 60 // 60 minutes
-    },
-    payload: {},
-    entityId: null
-  }
-
-
-  if (response.success) {
-    notificationsStore.showNotification({
-      title: t('settings.job_on_demand'),
-      message: t('settings.job_on_demand_desc'),
-      type: 'success'
-    })
-  }
+  notificationsStore.showNotification({
+    title: t('settings.job_on_demand'),
+    message: t('settings.job_not_found_desc'),
+    type: 'error'
+  })
 }
 
 // settings dynamics components

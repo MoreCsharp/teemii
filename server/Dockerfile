@@ -1,113 +1,86 @@
-# Build stage
-FROM debian:stable-slim AS build-stage
+# syntax=docker/dockerfile:1
+
+# Teemii 后端镜像（纯本地版）
+#
+# 只保留后端服务需要的东西：已移除 puppeteer/chromium、waifu2x-ncnn-vulkan、imagemagick。
+# 归档读取改为调用系统命令行工具：
+#   - zip/cbz  -> yauzl（纯 JS）
+#   - rar/cbr  -> 官方 unrar（Debian non-free；注意 unrar-free 列 RAR5 条目会出错，不可用）
+#   - 7z/cb7   -> 7z（7zip 包）或 bsdtar（libarchive-tools）
+#   - 纯图片目录 -> 直读目录
+#
+# 单容器部署请用仓库根目录的 Dockerfile（会把前端构建产物一起打进来，单端口 8080）。
+FROM node:20-bookworm-slim AS build-stage
 
 ARG BUILD_DATE
-ARG VERSION
+ARG VERSION=local
 ARG TEEMII_VERSION
 
 LABEL build_version="dokkaner.io version:- ${VERSION} Build-date:- ${BUILD_DATE}"
 LABEL maintainer="dokkaner"
 
-# Set build-time environment variables
-ENV EXPRESS_PORT=3000
-ENV SOCKET_IO_PORT=1555
-ENV NODE_VERSION=node_20.x
-ENV NODE_KEYRING=/usr/share/keyrings/nodesource.gpg
-ENV DISTRIBUTION=bookworm
+WORKDIR /app/server
 
-# Install Node.js
+# sqlite3（node-gyp）编译依赖
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-    ca-certificates \
-    curl \
-    gnupg && \
-    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      python3 \
+      python3-setuptools \
+      make \
+      g++ \
+      ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
 
-# Add Node.js repository
-RUN curl -fsSL https://deb.nodesource.com/gpgkey/nodesource.gpg.key | gpg --dearmor | tee "$NODE_KEYRING" >/dev/null && \
-    echo "deb [signed-by=$NODE_KEYRING] https://deb.nodesource.com/$NODE_VERSION $DISTRIBUTION main" | tee /etc/apt/sources.list.d/nodesource.list
-
-# Install dependencies
-RUN apt-get update && \
-   DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends \
-    nodejs \
-    python3 \
-    make \
-    g++ \
-    libatomic1 \
-    ca-certificates \
-    fonts-liberation \
-    libasound2 \
-    libatk1.0-0 \
-    libc6 \
-    libcairo2 \
-    libcups2 \
-    libdbus-1-3 \
-    libexpat1 \
-    libfontconfig1 \
-    libgbm1 \
-    libgcc1 \
-    libglib2.0-0 \
-    libgtk-3-0 \
-    libnspr4 \
-    libnss3 \
-    libpango-1.0-0 \
-    libpangocairo-1.0-0 \
-    libstdc++6 \
-    libx11-6 \
-    libx11-xcb1 \
-    libxcb1 \
-    libxcomposite1 \
-    libxcursor1 \
-    libxdamage1 \
-    libxext6 \
-    libxfixes3 \
-    libxi6 \
-    libxrandr2 \
-    libxrender1 \
-    libxss1 \
-    libxtst6 \
-    lsb-release \
-    wget \
-    unzip \
-    xdg-utils \
-    imagemagick \
-    libvulkan1 && \
-    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* && \
-    mkdir -p /root/db
-
-# URL waifu2x-ncnn-vulkan
-ENV WAIFU2X_URL=https://github.com/nihui/waifu2x-ncnn-vulkan/releases/download/20220728/waifu2x-ncnn-vulkan-20220728-ubuntu.zip
-
-RUN DEBIAN_FRONTEND=noninteractive && \
-    wget "$WAIFU2X_URL" -O waifu2x-ncnn-vulkan.zip && \
-    unzip waifu2x-ncnn-vulkan.zip -d waifu2x-ncnn-vulkan && \
-    mv waifu2x-ncnn-vulkan/waifu2x-ncnn-vulkan-20220728-ubuntu /usr/local/bin/ && \
-    rm -rf waifu2x-ncnn-vulkan waifu2x-ncnn-vulkan.zip
-
-# test waifu2x-ncnn-vulkan
-# RUN /usr/local/bin/waifu2x-ncnn-vulkan-20220728-ubuntu/waifu2x-ncnn-vulkan -h
-
-# test imagemagick
-# RUN convert -version
-
-# Create app directory
-WORKDIR /app
-
-# Copy package.json and package-lock.json
 COPY package*.json ./
 
-# Install dependencies
-RUN npm install
-RUN npm install pm2 -g
+# pino / pino-pretty 已在 dependencies 中，--omit=dev 也能正常启动
+RUN npm install --omit=dev --no-audit --no-fund
 
-# Copy all files
 COPY . .
 
-# Expose ports
-EXPOSE 3000
+############ 运行时 ############
+FROM node:20-bookworm-slim AS runtime
 
-USER $user
+ARG BUILD_DATE
+ARG VERSION=local
+ARG TEEMII_VERSION
 
-# Launch server
-CMD ["pm2-runtime", "start", "server.js"]
+LABEL build_version="dokkaner.io version:- ${VERSION} Build-date:- ${BUILD_DATE}"
+LABEL maintainer="dokkaner"
+
+# 启用 Debian non-free 才能装官方 unrar；同时装 7zip（7z）与 libarchive-tools（bsdtar）
+# bookworm 用 deb822 格式（debian.sources），也兼容旧式 sources.list；Components 用条件判断避免重复追加
+RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+      sed -i -E '/^Components: .*main/ { /non-free/! s/$/ non-free non-free-firmware/ }' \
+        /etc/apt/sources.list.d/debian.sources; \
+    fi && \
+    if [ -f /etc/apt/sources.list ]; then \
+      sed -i -E 's/^(deb|deb-src) ([^ ]+) ([^ ]+) ([^ ]+)$/\1 \2 \3 \4 non-free non-free-firmware/' \
+        /etc/apt/sources.list; \
+    fi && \
+    apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      ca-certificates \
+      unrar \
+      "7zip" \
+      libarchive-tools \
+      tzdata && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app/server
+
+COPY --from=build-stage /app/server ./
+
+RUN mkdir -p /data
+
+# 单端口托管：Socket.IO 复用 Express 的 http server（不设 SOCKET_IO_PORT）
+ENV EXPRESS_PORT=8080 \
+    TEEMII_DATA_PATH=/data \
+    TEEMII_FRONTEND_DIST=/app/frontend-dist \
+    VIPS_NOVECTOR=1 \
+    NODE_ENV=production
+
+VOLUME ["/data"]
+EXPOSE 8080
+
+CMD ["node", "server.js"]

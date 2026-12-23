@@ -11,12 +11,19 @@
             · <b>{{ counts.ready }}</b> {{ t('library.status_ready') }}
             · <b>{{ counts.error }}</b> {{ t('library.status_error') }}
             · <b>{{ counts.missing }}</b> {{ t('library.status_missing') }}
+            · <b>{{ counts.total ?? 0 }}</b> {{ t('library.status_total') }}
           </p>
         </div>
         <div class="flex items-center gap-3">
           <span v-if="running" class="animate-pulse text-xs text-accent-600">{{ t('library.scanning') }}</span>
           <TBaseButton variant="primary" size="sm" :rounded="true" :disabled="running" @click="scanAll">
             {{ t('library.scan_all') }}
+          </TBaseButton>
+          <TBaseButton variant="secondary" size="sm" :rounded="true" :disabled="running" @click="forceRescan">
+            {{ t('library.force_rescan') }}
+          </TBaseButton>
+          <TBaseButton variant="secondary" size="sm" :rounded="true" :disabled="running || rebuilding" @click="rebuildAllCovers">
+            {{ t('library.rebuild_covers') }}
           </TBaseButton>
         </div>
       </div>
@@ -81,7 +88,7 @@
                          @click="scanOne(root)">
               {{ t('library.scan') }}
             </TBaseButton>
-            <TBaseButton variant="secondary" size="sm" :rounded="true" @click="removeRoot(root)">
+            <TBaseButton variant="secondary" size="sm" :rounded="true" @click="askRemoveRoot(root)">
               {{ t('library.remove') }}
             </TBaseButton>
           </div>
@@ -89,8 +96,31 @@
       </div>
 
       <!-- 归档状态 -->
-      <div v-if="archives.length">
+      <div v-if="archives.length || filterStatus || archiveSearch">
         <h3 class="mb-3 text-lg font-bold text-main-900 dark:text-light-100">{{ t('library.archives') }}</h3>
+
+        <!-- 筛选：状态 + 路径搜索 -->
+        <div class="mb-4 flex flex-wrap items-end gap-3">
+          <div class="w-44">
+            <TBaseInputGroup :label="t('library.archive_status')">
+              <select v-model="filterStatus" @change="onFilterChange"
+                      class="block w-full rounded-md border border-main-300 bg-white px-3 py-2 text-sm text-main-900 shadow-sm focus:border-accent-500 focus:outline-none focus:ring-accent-500 dark:border-darkMain-600 dark:bg-darkMain-800 dark:text-light-200">
+                <option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+              </select>
+            </TBaseInputGroup>
+          </div>
+          <div class="min-w-64 flex-1">
+            <TBaseInputGroup :label="t('library.archive_search')">
+              <TBaseInput v-model="archiveSearch" :placeholder="t('library.archive_search_placeholder')"
+                          iconLeft="MagnifyingGlassIcon"
+                          @keyup.enter="onFilterChange"/>
+            </TBaseInputGroup>
+          </div>
+          <TBaseButton size="sm" variant="secondary" :rounded="true" :disabled="loading" @click="onFilterChange">
+            {{ t('library.filter_apply') }}
+          </TBaseButton>
+        </div>
+
         <table class="w-full table-auto text-sm">
           <thead class="border-b border-light-600/20 text-left text-xs uppercase text-main-400 dark:border-darkMain-600/40 dark:text-light-500">
           <tr>
@@ -108,35 +138,149 @@
             </td>
             <td class="py-2 text-main-700 dark:text-light-300">{{ a.pageCount ?? '-' }}</td>
           </tr>
+          <tr v-if="!archives.length && !loading">
+            <td colspan="3" class="py-4 text-center text-sm text-main-400 dark:text-light-600">
+              {{ t('library.archive_empty') }}
+            </td>
+          </tr>
           </tbody>
         </table>
+
+        <!-- 分页控件（对接后端 pagination） -->
+        <div v-if="pagination.totalPages > 1"
+             class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p class="text-xs text-main-400 dark:text-light-600">
+            {{ t('library.page_info', {
+              page: pagination.page,
+              totalPages: pagination.totalPages,
+              totalItems: pagination.totalItems
+            }) }}
+          </p>
+          <div class="flex items-center gap-2">
+            <TBaseButton size="sm" variant="secondary" :rounded="true"
+                         :disabled="pagination.page <= 1 || loading" @click="goPage(pagination.page - 1)">
+              {{ t('library.prev_page') }}
+            </TBaseButton>
+            <span class="text-xs text-main-500 dark:text-light-400">
+              {{ pagination.page }} / {{ pagination.totalPages }}
+            </span>
+            <TBaseButton size="sm" variant="secondary" :rounded="true"
+                         :disabled="pagination.page >= pagination.totalPages || loading"
+                         @click="goPage(pagination.page + 1)">
+              {{ t('library.next_page') }}
+            </TBaseButton>
+          </div>
+        </div>
       </div>
     </div>
+
+    <!-- 删除目录确认弹窗：两步确认 + 选择是否清理索引 -->
+    <TBaseModal :show="removeModal.open" size="sm" @close="closeRemoveModal">
+      <template #header>
+        <div class="flex w-full items-center justify-between">
+          <h3 class="text-sm font-medium uppercase tracking-widest text-main-400 dark:text-darkLight-50">
+            {{ t('library.remove_confirm_title') }}
+          </h3>
+          <component :is="heroIcons['XMarkIcon']"
+                     class="h-6 w-6 cursor-pointer text-main-500 dark:text-darkAccent-400"
+                     @click="closeRemoveModal"/>
+        </div>
+      </template>
+      <div class="mx-6 mb-6 space-y-4">
+        <p class="break-all text-sm text-main-700 dark:text-light-300">{{ removeModal.root?.path }}</p>
+        <p class="text-xs text-main-400 dark:text-light-600">
+          {{ t('library.remove_confirm_desc') }}
+        </p>
+
+        <div class="space-y-2">
+          <label class="flex cursor-pointer items-start gap-2 rounded-md border p-3"
+                 :class="removeModal.purge ? 'border-main-200 dark:border-darkMain-600' : 'border-accent-500'">
+            <input v-model="removeModal.purge" type="radio" :value="false" class="mt-1"/>
+            <span>
+              <span class="block text-sm font-medium text-main-800 dark:text-light-200">
+                {{ t('library.remove_keep_data') }}
+              </span>
+              <span class="block text-xs text-main-400 dark:text-light-600">
+                {{ t('library.remove_keep_data_desc') }}
+              </span>
+            </span>
+          </label>
+          <label class="flex cursor-pointer items-start gap-2 rounded-md border p-3"
+                 :class="removeModal.purge ? 'border-red-500' : 'border-main-200 dark:border-darkMain-600'">
+            <input v-model="removeModal.purge" type="radio" :value="true" class="mt-1"/>
+            <span>
+              <span class="block text-sm font-medium text-main-800 dark:text-light-200">
+                {{ t('library.remove_purge') }}
+              </span>
+              <span class="block text-xs text-main-400 dark:text-light-600">
+                {{ t('library.remove_purge_desc') }}
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <TBaseButton size="sm" variant="secondary" :rounded="true" :disabled="working" @click="closeRemoveModal">
+            {{ t('library.cancel') }}
+          </TBaseButton>
+          <TBaseButton size="sm" variant="primary" :rounded="true" :disabled="working" @click="confirmRemoveRoot">
+            {{ t('library.remove_confirm') }}
+          </TBaseButton>
+        </div>
+      </div>
+    </TBaseModal>
   </div>
 </template>
 
 <script>
-import { ref, reactive, onMounted, onUnmounted, computed } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useTranslation } from 'i18next-vue'
 import apiLibrary from '@/api/library.js'
+import TBaseModal from '@/components/base/TBaseModal.vue'
+import * as heroIcons from '@heroicons/vue/24/outline'
 
 export default {
+  components: { TBaseModal },
   setup () {
     const { t } = useTranslation()
 
     const roots = ref([])
     const archives = ref([])
-    const counts = reactive({ ready: 0, error: 0, missing: 0 })
+    const counts = reactive({ ready: 0, error: 0, missing: 0, total: 0 })
     const running = ref(false)
+    const rebuilding = ref(false)
+    const loading = ref(false)
 
     const newPath = ref('')
     const working = ref(false)
     const message = ref('')
 
+    // 归档筛选
+    const filterStatus = ref('')
+    const archiveSearch = ref('')
+    const pagination = reactive({ page: 1, size: 50, totalItems: 0, totalPages: 1 })
+
+    const statusOptions = computed(() => [
+      { label: t('library.filter_all'), value: '' },
+      { label: t('library.status_ready'), value: 'ready' },
+      { label: t('library.status_error'), value: 'error' },
+      { label: t('library.status_missing'), value: 'missing' }
+    ])
+
+    // 删除确认
+    const removeModal = reactive({ open: false, root: null, purge: false })
+
     let pollTimer = null
 
     async function refresh () {
-      const res = await apiLibrary.getScanStatus()
+      loading.value = true
+      const res = await apiLibrary.getScanStatus({
+        page: pagination.page,
+        size: pagination.size,
+        status: filterStatus.value,
+        search: archiveSearch.value
+      })
+      loading.value = false
       if (!res.success) return
       const data = res.body
       roots.value = data.roots || []
@@ -144,7 +288,18 @@ export default {
       counts.ready = data.counts?.ready || 0
       counts.error = data.counts?.error || 0
       counts.missing = data.counts?.missing || 0
+      counts.total = data.counts?.total ?? 0
       running.value = !!data.running
+
+      if (data.pagination) {
+        pagination.page = data.pagination.page || pagination.page
+        pagination.size = data.pagination.size || pagination.size
+        pagination.totalItems = data.pagination.totalItems ?? archives.value.length
+        pagination.totalPages = data.pagination.totalPages || 1
+      } else {
+        pagination.totalItems = archives.value.length
+        pagination.totalPages = 1
+      }
 
       // 扫描进行中就持续轮询
       if (running.value) {
@@ -155,6 +310,18 @@ export default {
         clearInterval(pollTimer)
         pollTimer = null
       }
+    }
+
+    function onFilterChange () {
+      pagination.page = 1
+      refresh()
+    }
+
+    function goPage (page) {
+      const target = Math.min(Math.max(1, page), Math.max(1, pagination.totalPages))
+      if (target === pagination.page) return
+      pagination.page = target
+      refresh()
     }
 
     async function addRoot () {
@@ -181,11 +348,30 @@ export default {
       }
     }
 
-    async function removeRoot (root) {
-      const res = await apiLibrary.deleteScanRoot(root.id)
+    function askRemoveRoot (root) {
+      removeModal.open = true
+      removeModal.root = root
+      removeModal.purge = false
+    }
+
+    function closeRemoveModal () {
+      removeModal.open = false
+      removeModal.root = null
+      removeModal.purge = false
+    }
+
+    async function confirmRemoveRoot () {
+      const root = removeModal.root
+      if (!root) return
+      working.value = true
+      const res = await apiLibrary.deleteScanRoot(root.id, removeModal.purge)
+      working.value = false
       if (res.success) {
         message.value = t('library.removed', { path: root.path })
+        closeRemoveModal()
         await refresh()
+      } else {
+        message.value = res.message || t('library.remove_failed')
       }
     }
 
@@ -199,6 +385,35 @@ export default {
       } else {
         message.value = res.message || ''
       }
+    }
+
+    async function forceRescan () {
+      message.value = ''
+      const res = await apiLibrary.triggerScan(null, true)
+      if (res.success) {
+        message.value = t('library.force_rescan_started')
+        running.value = true
+        await refresh()
+      } else {
+        message.value = res.message || ''
+      }
+    }
+
+    async function rebuildAllCovers () {
+      message.value = ''
+      rebuilding.value = true
+      const res = await apiLibrary.rebuildCovers(true)
+      if (res.success) {
+        message.value = t('library.rebuild_covers_started')
+        running.value = true
+        await refresh()
+      } else {
+        message.value = res.message || t('library.rebuild_covers_failed')
+        rebuilding.value = false
+        return
+      }
+      // 重建完成后自动解除按钮禁用
+      setTimeout(() => { rebuilding.value = false }, 3000)
     }
 
     async function scanOne (root) {
@@ -245,17 +460,31 @@ export default {
 
     return {
       t,
+      heroIcons,
       roots,
       archives,
       counts,
       running,
+      rebuilding,
+      loading,
       newPath,
       working,
       message,
+      filterStatus,
+      archiveSearch,
+      pagination,
+      statusOptions,
+      removeModal,
+      onFilterChange,
+      goPage,
       addRoot,
       patchRoot,
-      removeRoot,
+      askRemoveRoot,
+      closeRemoveModal,
+      confirmRemoveRoot,
       scanAll,
+      forceRescan,
+      rebuildAllCovers,
       scanOne,
       summarize,
       formatDate,

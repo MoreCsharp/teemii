@@ -19,7 +19,8 @@ async function load () {
     const express = new ExpressLoader()
     logger.info({ express: express.App }, '✓ Express Initialized')
 
-    socketIOLoader.initialize()
+    // 单端口托管：Socket.IO 复用 Express 的 httpServer（除非显式配置了不同的 SOCKET_IO_PORT）
+    socketIOLoader.initialize(express.httpServer)
   } catch (e) {
     logger.error({ err: e }, 'Principal loader face an issue.')
     throw e
