@@ -1,160 +1,214 @@
 <template>
-  <div class="container mx-auto overflow-y-visible">
-    <!-- 顶部：概览 + 操作 -->
-    <div
-        class="sticky left-0 top-0 z-20 mx-auto mb-8 rounded-b-lg border-b border-main-200/80 bg-white/85 px-8 pb-4 backdrop-blur-xl transition-all duration-100 dark:border-darkMain-300/40 dark:bg-darkMain-800/85">
-      <div class="flex flex-wrap items-start justify-between gap-4 pt-4">
-        <div>
-          <h1 class="text-lg font-semibold text-main-900 dark:text-light-100">{{ t('navigation.library') }}</h1>
-          <p class="mt-1 text-xs tracking-tight text-main-500 dark:text-light-600">
-            <b>{{ roots.length }}</b> {{ t('library.directories') }}
-            · <b>{{ counts.ready }}</b> {{ t('library.status_ready') }}
-            · <b>{{ counts.error }}</b> {{ t('library.status_error') }}
-            · <b>{{ counts.missing }}</b> {{ t('library.status_missing') }}
-            · <b>{{ counts.total ?? 0 }}</b> {{ t('library.status_total') }}
-          </p>
-        </div>
-        <div class="flex items-center gap-3">
-          <span v-if="running" class="animate-pulse text-xs text-accent-600">{{ runningLabel }}</span>
-          <TBaseButton variant="primary" size="sm" :rounded="true" :disabled="running" @click="scanAll">
-            {{ t('library.scan_all') }}
-          </TBaseButton>
-          <TBaseButton variant="secondary" size="sm" :rounded="true" :disabled="running" @click="forceRescan">
-            {{ t('library.force_rescan') }}
-          </TBaseButton>
-          <TBaseButton variant="secondary" size="sm" :rounded="true" :disabled="running || rebuilding" @click="rebuildAllCovers">
-            {{ t('library.rebuild_covers') }}
-          </TBaseButton>
-        </div>
+  <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+    <!-- 页面标题 + 顶部操作组（与设置页统一：直接印在画布上，无悬空白条） -->
+    <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight text-main-900 dark:text-light-50">
+          {{ t('navigation.library') }}
+        </h1>
+        <p class="mt-1.5 text-sm text-main-500 dark:text-light-600">
+          {{ t('library.page_subtitle') }}
+        </p>
       </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span v-if="running"
+              class="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1 text-xs font-medium text-accent-700 ring-1 ring-accent-200 dark:bg-darkAccent-500/15 dark:text-darkAccent-300 dark:ring-darkAccent-700/60">
+          <span class="h-1.5 w-1.5 animate-ping rounded-full bg-accent-500 dark:bg-darkAccent-400"></span>
+          {{ runningLabel }}
+        </span>
+        <TBaseButton variant="primary" size="sm" :rounded="true" :disabled="running" @click="scanAll">
+          {{ t('library.scan_all') }}
+        </TBaseButton>
+        <TBaseButton variant="secondary" size="sm" :rounded="true" :disabled="running" @click="forceRescan">
+          {{ t('library.force_rescan') }}
+        </TBaseButton>
+        <TBaseButton variant="secondary" size="sm" :rounded="true" :disabled="running || rebuilding" @click="rebuildAllCovers">
+          {{ t('library.rebuild_covers') }}
+        </TBaseButton>
+      </div>
+    </header>
+
+    <!-- 4 列紧凑概览指标 -->
+    <dl class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="rounded-xl border border-main-200/80 bg-white px-4 py-3.5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+        <dt class="text-xs font-medium text-main-500 dark:text-light-600">{{ t('library.directories') }}</dt>
+        <dd class="mt-1 text-xl font-semibold tabular-nums text-main-900 dark:text-light-50">{{ roots.length }}</dd>
+      </div>
+      <div class="rounded-xl border border-main-200/80 bg-white px-4 py-3.5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+        <dt class="text-xs font-medium text-main-500 dark:text-light-600">{{ t('library.status_ready') }}</dt>
+        <dd class="mt-1 text-xl font-semibold tabular-nums"
+            :class="counts.ready > 0 ? 'text-accent-600 dark:text-darkAccent-400' : 'text-main-900 dark:text-light-50'">
+          {{ counts.ready }}
+        </dd>
+      </div>
+      <div class="rounded-xl border border-main-200/80 bg-white px-4 py-3.5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+        <dt class="text-xs font-medium text-main-500 dark:text-light-600">{{ t('library.status_error') }}</dt>
+        <dd class="mt-1 text-xl font-semibold tabular-nums"
+            :class="counts.error > 0 ? 'text-red-600 dark:text-red-400' : 'text-main-900 dark:text-light-50'">
+          {{ counts.error }}
+        </dd>
+      </div>
+      <div class="rounded-xl border border-main-200/80 bg-white px-4 py-3.5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+        <dt class="text-xs font-medium text-main-500 dark:text-light-600">{{ t('library.status_missing') }}</dt>
+        <dd class="mt-1 text-xl font-semibold tabular-nums"
+            :class="counts.missing > 0 ? 'text-yellow-600 dark:text-yellow-400' : 'text-main-900 dark:text-light-50'">
+          {{ counts.missing }}
+        </dd>
+      </div>
+    </dl>
+
+    <!-- 提示信息 -->
+    <div v-if="message"
+         class="mb-6 flex items-center justify-between gap-3 rounded-xl border border-accent-200 bg-accent-50/70 px-4 py-3 text-sm text-accent-800 dark:border-darkAccent-700/60 dark:bg-darkAccent-900/30 dark:text-darkAccent-200">
+      <span class="min-w-0 flex-1 break-all">{{ message }}</span>
+      <button type="button" class="shrink-0 text-accent-600 hover:text-accent-800 dark:text-darkAccent-300" @click="message = ''">
+        <component :is="heroIcons['XMarkIcon']" class="h-4 w-4"/>
+      </button>
     </div>
 
-    <div class="px-4 pb-16 sm:px-0">
-      <!-- 提示信息 -->
-      <div v-if="message"
-           class="mb-5 rounded-lg border border-accent-200 bg-accent-50/70 px-4 py-2.5 text-sm text-accent-800 dark:border-darkAccent-700/60 dark:bg-darkAccent-900/30 dark:text-darkAccent-200">
-        {{ message }}
-      </div>
-
-      <!-- 新增目录 -->
-      <div class="mb-8 rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
-        <!-- items-end 让按钮与输入框底对齐；说明文字必须放在这个 flex 行之外，
-             否则左列被撑高，按钮会跟着对齐到文字底部，导致按钮和输入框错位 -->
-        <div class="flex flex-wrap items-end gap-3">
-          <div class="min-w-72 flex-1">
-            <TBaseInputGroup :label="t('library.add_directory')" :tooltip="t('library.path_hint_short')">
-              <TBaseInput v-model="newPath"
-                          placeholder="/volume1/manga"
-                          @keyup.enter="addRoot"/>
-            </TBaseInputGroup>
-          </div>
-          <TBaseButton variant="secondary" :disabled="working" @click="openBrowse">
-            {{ t('library.browse') }}
-          </TBaseButton>
-          <TBaseButton variant="primary" :disabled="!newPath || working" @click="addRoot">
-            {{ t('library.add') }}
-          </TBaseButton>
+    <div class="space-y-6">
+      <!-- 扫描目录卡片（整合新增输入框与目录列表） -->
+      <section class="overflow-hidden rounded-xl border border-main-200/80 bg-white dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+        <div class="border-b border-main-100 px-6 py-4 dark:border-darkMain-300/40">
+          <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('library.directories') }}</h2>
+          <p class="mt-0.5 text-xs leading-relaxed text-main-500 dark:text-light-600">
+            {{ t('library.path_hint') }}
+          </p>
         </div>
-        <!-- 长文案常显：daisyUI tooltip 宽度上限 20rem，长文本折行会溢出背景框 -->
-        <p class="mt-2 text-xs leading-relaxed text-main-400 dark:text-light-600">
-          {{ t('library.path_hint') }}
-        </p>
-      </div>
 
-      <!-- 目录列表 -->
-      <div class="mb-10">
-        <h3 class="mb-3 text-lg font-bold text-main-900 dark:text-light-100">{{ t('library.directories') }}</h3>
-
-        <p v-if="!roots.length" class="rounded-xl border border-dashed border-main-200 bg-white/60 px-4 py-6 text-center text-sm text-main-400 dark:border-darkMain-300/50 dark:bg-darkMain-600/40 dark:text-light-600">
-          {{ t('library.no_directories') }}
-        </p>
-
-        <div v-for="root in roots" :key="root.id"
-             class="mb-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
-          <div class="min-w-0 flex-1">
-            <p class="break-all text-sm font-medium text-main-900 dark:text-light-100">{{ root.path }}</p>
-            <p class="mt-1 text-xs text-main-400 dark:text-light-600">
-              <template v-if="root.lastScanAt">
-                {{ t('library.last_scan') }}: {{ formatDate(root.lastScanAt) }} —
-                {{ summarize(root.lastScanResult) }}
-              </template>
-              <template v-else>{{ t('library.never_scanned') }}</template>
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-4">
-            <TBaseSwitch :model-value="root.autoScan" :label-left="t('library.auto_scan')"
-                         @update:model-value="v => patchRoot(root, { autoScan: v })"/>
-            <TBaseSwitch :model-value="root.enabled" :label-left="t('library.enabled')"
-                         @update:model-value="v => patchRoot(root, { enabled: v })"/>
-            <TBaseButton variant="secondary" size="sm" :rounded="true" :disabled="running"
-                         @click="scanOne(root)">
-              {{ t('library.scan') }}
+        <!-- 添加目录行 -->
+        <div class="border-b border-main-100 bg-main-50/50 px-6 py-4 dark:border-darkMain-300/40 dark:bg-darkMain-700/30">
+          <div class="flex flex-wrap items-end gap-2.5">
+            <div class="min-w-60 flex-1">
+              <TBaseInputGroup :label="t('library.add_directory')" :tooltip="t('library.path_hint_short')">
+                <TBaseInput v-model="newPath"
+                            placeholder="/volume1/manga"
+                            @keyup.enter="addRoot"/>
+              </TBaseInputGroup>
+            </div>
+            <TBaseButton variant="secondary" size="md" :rounded="true" :disabled="working" @click="openBrowse">
+              {{ t('library.browse') }}
             </TBaseButton>
-            <TBaseButton variant="secondary" size="sm" :rounded="true" @click="askRemoveRoot(root)">
-              {{ t('library.remove') }}
+            <TBaseButton variant="primary" size="md" :rounded="true" :disabled="!newPath || working" @click="addRoot">
+              {{ t('library.add') }}
             </TBaseButton>
           </div>
         </div>
-      </div>
 
-      <!-- 归档状态 -->
-      <div v-if="archives.length || filterStatus || archiveSearch">
-        <h3 class="mb-3 text-lg font-bold text-main-900 dark:text-light-100">{{ t('library.archives') }}</h3>
+        <!-- 目录列表 -->
+        <div v-if="!roots.length" class="p-6">
+          <p class="rounded-lg border border-dashed border-main-200 px-4 py-10 text-center text-sm text-main-400 dark:border-darkMain-300/50 dark:text-light-600">
+            {{ t('library.no_directories') }}
+          </p>
+        </div>
+        <ul v-else class="divide-y divide-main-100 dark:divide-darkMain-300/40">
+          <li v-for="root in roots" :key="root.id"
+              class="flex flex-wrap items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-main-50/40 dark:hover:bg-darkMain-500/30">
+            <div class="flex min-w-0 flex-1 items-start gap-3">
+              <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600 dark:bg-darkAccent-500/15 dark:text-darkAccent-400">
+                <component :is="heroIcons['FolderIcon']" class="h-4 w-4"/>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="break-all font-mono text-sm font-medium text-main-900 dark:text-light-100">{{ root.path }}</p>
+                <p class="mt-1 text-xs text-main-500 dark:text-light-600">
+                  <template v-if="root.lastScanAt">
+                    {{ t('library.last_scan') }}：{{ formatDate(root.lastScanAt) }} · {{ summarize(root.lastScanResult) }}
+                  </template>
+                  <template v-else>{{ t('library.never_scanned') }}</template>
+                </p>
+              </div>
+            </div>
 
-        <div class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
-        <!-- 筛选：状态 + 路径搜索 -->
-        <div class="mb-4 flex flex-wrap items-end gap-3">
-          <div class="w-44">
-            <TBaseInputGroup :label="t('library.archive_status')">
-              <select v-model="filterStatus" @change="onFilterChange"
-                      class="block w-full rounded-md border border-main-300 bg-white px-3 py-2 text-sm text-main-900 shadow-sm focus:border-accent-500 focus:outline-none focus:ring-accent-500 dark:border-darkMain-600 dark:bg-darkMain-800 dark:text-light-200">
-                <option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-              </select>
-            </TBaseInputGroup>
+            <div class="flex flex-wrap items-center gap-3">
+              <TBaseSwitch :model-value="root.autoScan" :label-left="t('library.auto_scan')"
+                           @update:model-value="v => patchRoot(root, { autoScan: v })"/>
+              <TBaseSwitch :model-value="root.enabled" :label-left="t('library.enabled')"
+                           @update:model-value="v => patchRoot(root, { enabled: v })"/>
+              <div class="flex items-center gap-1.5">
+                <TBaseButton variant="secondary" size="xs" :rounded="true" :disabled="running"
+                             @click="scanOne(root)">
+                  {{ t('library.scan') }}
+                </TBaseButton>
+                <TBaseButton variant="secondary" size="xs" :rounded="true"
+                             class="!border-red-200 !bg-red-50 !text-red-600 hover:!bg-red-100 dark:!border-red-500/40 dark:!bg-red-500/10 dark:!text-red-300 dark:hover:!bg-red-500/20"
+                             @click="askRemoveRoot(root)">
+                  {{ t('library.remove') }}
+                </TBaseButton>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <!-- 归档状态明细卡片 -->
+      <section v-if="archives.length || filterStatus || archiveSearch"
+               class="overflow-hidden rounded-xl border border-main-200/80 bg-white dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-main-100 px-6 py-4 dark:border-darkMain-300/40">
+          <div>
+            <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('library.archives') }}</h2>
           </div>
-          <div class="min-w-64 flex-1">
-            <TBaseInputGroup :label="t('library.archive_search')">
+          <span class="text-xs text-main-400 dark:text-light-600">
+            {{ pagination.totalItems }} / {{ counts.total ?? pagination.totalItems }}
+          </span>
+        </div>
+
+        <!-- 筛选工具栏：状态胶囊 + 路径搜索 -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-main-100 bg-main-50/50 px-6 py-3 dark:border-darkMain-300/40 dark:bg-darkMain-700/30">
+          <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('library.archive_status')">
+            <button v-for="opt in statusOptions" :key="opt.value" type="button"
+                    :class="[filterStatus === opt.value
+                      ? 'bg-accent-500 text-white dark:bg-darkAccent-500'
+                      : 'bg-white text-main-600 ring-1 ring-main-200/80 hover:text-main-900 dark:bg-darkMain-600 dark:text-light-400 dark:ring-darkMain-300/50 dark:hover:text-light-100',
+                    'rounded-md px-2.5 py-1 text-xs font-medium transition-colors']"
+                    @click="selectStatus(opt.value)">
+              {{ opt.label }}
+            </button>
+          </div>
+          <div class="flex min-w-56 flex-1 items-center gap-2 sm:max-w-sm">
+            <div class="flex-1">
               <TBaseInput v-model="archiveSearch" :placeholder="t('library.archive_search_placeholder')"
                           iconLeft="MagnifyingGlassIcon"
                           @keyup.enter="onFilterChange"/>
-            </TBaseInputGroup>
+            </div>
+            <TBaseButton size="sm" variant="secondary" :rounded="true" :disabled="loading" @click="onFilterChange">
+              {{ t('library.filter_apply') }}
+            </TBaseButton>
           </div>
-          <TBaseButton size="sm" variant="secondary" :rounded="true" :disabled="loading" @click="onFilterChange">
-            {{ t('library.filter_apply') }}
-          </TBaseButton>
         </div>
 
-        <table class="w-full table-auto text-sm">
-          <thead class="border-b border-main-200/80 text-left text-xs uppercase text-main-400 dark:border-darkMain-300/50 dark:text-light-500">
-          <tr>
-            <th class="py-2 font-medium">{{ t('library.archive_path') }}</th>
-            <th class="py-2 font-medium">{{ t('library.archive_status') }}</th>
-            <th class="py-2 font-medium">{{ t('library.archive_pages') }}</th>
-          </tr>
-          </thead>
-          <tbody class="divide-y divide-main-100 dark:divide-darkMain-300/40">
-          <tr v-for="a in archives" :key="a.path" class="transition-colors hover:bg-main-50/60 dark:hover:bg-darkMain-500/40">
-            <td class="max-w-0 break-all py-2.5 pr-4 text-main-700 dark:text-light-300">{{ a.path }}</td>
-            <td class="py-2.5">
-              <span :class="statusClass(a.status)">{{ a.status }}</span>
-              <span v-if="a.note" class="ml-2 text-xs text-main-400">{{ a.note }}</span>
-            </td>
-            <td class="py-2.5 text-main-700 dark:text-light-300">{{ a.pageCount ?? '-' }}</td>
-          </tr>
-          <tr v-if="!archives.length && !loading">
-            <td colspan="3" class="py-6 text-center text-sm text-main-400 dark:text-light-600">
-              {{ t('library.archive_empty') }}
-            </td>
-          </tr>
-          </tbody>
-        </table>
+        <div class="overflow-x-auto">
+          <table class="w-full table-auto text-left text-sm">
+            <thead class="border-b border-main-100 bg-main-50/40 text-xs uppercase text-main-400 dark:border-darkMain-300/40 dark:bg-darkMain-700/20 dark:text-light-600">
+            <tr>
+              <th class="py-2.5 pl-6 pr-4 font-medium">{{ t('library.archive_path') }}</th>
+              <th class="whitespace-nowrap py-2.5 pr-4 font-medium">{{ t('library.archive_status') }}</th>
+              <th class="whitespace-nowrap py-2.5 pr-6 text-right font-medium">{{ t('library.archive_pages') }}</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-main-100 dark:divide-darkMain-300/40">
+            <tr v-for="a in archives" :key="a.path"
+                class="transition-colors hover:bg-main-50/50 dark:hover:bg-darkMain-500/40">
+              <td class="max-w-0 break-all py-2.5 pl-6 pr-4 font-mono text-xs text-main-800 dark:text-light-200">{{ a.path }}</td>
+              <td class="whitespace-nowrap py-2.5 pr-4">
+                <span :class="statusClass(a.status)">{{ a.status }}</span>
+                <span v-if="a.note" class="ml-2 text-xs text-main-400 dark:text-light-600">{{ a.note }}</span>
+              </td>
+              <td class="whitespace-nowrap py-2.5 pr-6 text-right text-xs tabular-nums text-main-600 dark:text-light-400">{{ a.pageCount ?? '-' }}</td>
+            </tr>
+            <tr v-if="!archives.length && !loading">
+              <td colspan="3" class="px-6 py-8 text-center text-sm text-main-400 dark:text-light-600">
+                {{ t('library.archive_empty') }}
+              </td>
+            </tr>
+            </tbody>
+          </table>
         </div>
 
-        <!-- 分页控件（对接后端 pagination） -->
+        <!-- 分页底栏 -->
         <div v-if="pagination.totalPages > 1"
-             class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-          <p class="text-xs text-main-400 dark:text-light-600">
+             class="flex flex-wrap items-center justify-between gap-3 border-t border-main-100 bg-main-50/50 px-6 py-3 text-sm dark:border-darkMain-300/40 dark:bg-darkMain-700/30">
+          <p class="text-xs text-main-500 dark:text-light-600">
             {{ t('library.page_info', {
               page: pagination.page,
               totalPages: pagination.totalPages,
@@ -162,33 +216,35 @@
             }) }}
           </p>
           <div class="flex items-center gap-2">
-            <TBaseButton size="sm" variant="secondary" :rounded="true"
+            <TBaseButton size="xs" variant="secondary" :rounded="true"
                          :disabled="pagination.page <= 1 || loading" @click="goPage(pagination.page - 1)">
               {{ t('library.prev_page') }}
             </TBaseButton>
-            <span class="text-xs text-main-500 dark:text-light-400">
+            <span class="text-xs tabular-nums text-main-500 dark:text-light-400">
               {{ pagination.page }} / {{ pagination.totalPages }}
             </span>
-            <TBaseButton size="sm" variant="secondary" :rounded="true"
+            <TBaseButton size="xs" variant="secondary" :rounded="true"
                          :disabled="pagination.page >= pagination.totalPages || loading"
                          @click="goPage(pagination.page + 1)">
               {{ t('library.next_page') }}
             </TBaseButton>
           </div>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- 服务端目录浏览弹窗 -->
     <TBaseModal :show="browseModal.open" size="md" @close="closeBrowseModal">
       <template #header>
         <div class="flex w-full items-center justify-between">
-          <h3 class="text-sm font-medium uppercase tracking-widest text-main-400 dark:text-darkLight-50">
+          <h3 class="text-base font-semibold text-main-900 dark:text-light-100">
             {{ t('library.browse_title') }}
           </h3>
-          <component :is="heroIcons['XMarkIcon']"
-                     class="h-6 w-6 cursor-pointer text-main-500 dark:text-darkAccent-400"
-                     @click="closeBrowseModal"/>
+          <button type="button"
+                  class="rounded-md p-1 text-main-400 transition-colors hover:bg-main-100 hover:text-main-700 dark:text-light-600 dark:hover:bg-darkMain-600 dark:hover:text-light-100"
+                  @click="closeBrowseModal">
+            <component :is="heroIcons['XMarkIcon']" class="h-5 w-5"/>
+          </button>
         </div>
       </template>
       <div class="mx-6 mb-6 space-y-4">
@@ -241,41 +297,45 @@
     <TBaseModal :show="removeModal.open" size="sm" @close="closeRemoveModal">
       <template #header>
         <div class="flex w-full items-center justify-between">
-          <h3 class="text-sm font-medium uppercase tracking-widest text-main-400 dark:text-darkLight-50">
+          <h3 class="text-base font-semibold text-main-900 dark:text-light-100">
             {{ t('library.remove_confirm_title') }}
           </h3>
-          <component :is="heroIcons['XMarkIcon']"
-                     class="h-6 w-6 cursor-pointer text-main-500 dark:text-darkAccent-400"
-                     @click="closeRemoveModal"/>
+          <button type="button"
+                  class="rounded-md p-1 text-main-400 transition-colors hover:bg-main-100 hover:text-main-700 dark:text-light-600 dark:hover:bg-darkMain-600 dark:hover:text-light-100"
+                  @click="closeRemoveModal">
+            <component :is="heroIcons['XMarkIcon']" class="h-5 w-5"/>
+          </button>
         </div>
       </template>
       <div class="mx-6 mb-6 space-y-4">
-        <p class="break-all text-sm text-main-700 dark:text-light-300">{{ removeModal.root?.path }}</p>
-        <p class="text-xs text-main-400 dark:text-light-600">
+        <p class="break-all rounded-lg bg-main-50 px-3 py-2 font-mono text-xs text-main-700 dark:bg-darkMain-700 dark:text-light-300">
+          {{ removeModal.root?.path }}
+        </p>
+        <p class="text-xs leading-relaxed text-main-500 dark:text-light-600">
           {{ t('library.remove_confirm_desc') }}
         </p>
 
         <div class="space-y-2">
-          <label class="flex cursor-pointer items-start gap-2 rounded-md border p-3"
-                 :class="removeModal.purge ? 'border-main-200 dark:border-darkMain-600' : 'border-accent-500'">
-            <input v-model="removeModal.purge" type="radio" :value="false" class="mt-1"/>
+          <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors"
+                 :class="removeModal.purge ? 'border-main-200 dark:border-darkMain-300/50' : 'border-accent-500 bg-accent-50/40 dark:border-darkAccent-400 dark:bg-darkAccent-500/10'">
+            <input v-model="removeModal.purge" type="radio" :value="false" class="mt-0.5"/>
             <span>
-              <span class="block text-sm font-medium text-main-800 dark:text-light-200">
+              <span class="block text-sm font-medium text-main-800 dark:text-light-100">
                 {{ t('library.remove_keep_data') }}
               </span>
-              <span class="block text-xs text-main-400 dark:text-light-600">
+              <span class="mt-0.5 block text-xs text-main-500 dark:text-light-600">
                 {{ t('library.remove_keep_data_desc') }}
               </span>
             </span>
           </label>
-          <label class="flex cursor-pointer items-start gap-2 rounded-md border p-3"
-                 :class="removeModal.purge ? 'border-red-500' : 'border-main-200 dark:border-darkMain-600'">
-            <input v-model="removeModal.purge" type="radio" :value="true" class="mt-1"/>
+          <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors"
+                 :class="removeModal.purge ? 'border-red-500 bg-red-50/40 dark:border-red-500/70 dark:bg-red-500/10' : 'border-main-200 dark:border-darkMain-300/50'">
+            <input v-model="removeModal.purge" type="radio" :value="true" class="mt-0.5"/>
             <span>
-              <span class="block text-sm font-medium text-main-800 dark:text-light-200">
+              <span class="block text-sm font-medium text-main-800 dark:text-light-100">
                 {{ t('library.remove_purge') }}
               </span>
-              <span class="block text-xs text-main-400 dark:text-light-600">
+              <span class="mt-0.5 block text-xs text-main-500 dark:text-light-600">
                 {{ t('library.remove_purge_desc') }}
               </span>
             </span>
@@ -286,7 +346,7 @@
           <TBaseButton size="sm" variant="secondary" :rounded="true" :disabled="working" @click="closeRemoveModal">
             {{ t('library.cancel') }}
           </TBaseButton>
-          <TBaseButton size="sm" variant="primary" :rounded="true" :disabled="working" @click="confirmRemoveRoot">
+          <TBaseButton size="sm" :variant="removeModal.purge ? 'danger' : 'primary'" :rounded="true" :disabled="working" @click="confirmRemoveRoot">
             {{ t('library.remove_confirm') }}
           </TBaseButton>
         </div>
@@ -300,18 +360,20 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useTranslation } from 'i18next-vue'
 import apiLibrary from '@/api/library.js'
 import TBaseModal from '@/components/base/TBaseModal.vue'
+import { pageTitle } from '@/global'
+import { useMangaStore } from '@/stores/mangasStore'
 import * as heroIcons from '@heroicons/vue/24/outline'
 
 export default {
   components: { TBaseModal },
   setup () {
     const { t } = useTranslation()
+    const mangasStore = useMangaStore()
 
     const roots = ref([])
     const archives = ref([])
     const counts = reactive({ ready: 0, error: 0, missing: 0, total: 0 })
     const running = ref(false)
-    // 服务端 running 对象：null 或 { mode, startedAt, rootPath?, total?, done? }
     const runningInfo = ref(null)
     const rebuilding = ref(false)
     const loading = ref(false)
@@ -364,6 +426,7 @@ export default {
     let pollTimer = null
 
     async function refresh () {
+      const wasRunning = running.value
       loading.value = true
       const res = await apiLibrary.getScanStatus({
         page: pagination.page,
@@ -393,7 +456,11 @@ export default {
         pagination.totalPages = 1
       }
 
-      // 扫描进行中就持续轮询
+      // 扫描刚完成时同步刷新书库 store，避免切回书架命中旧内存缓存
+      if (wasRunning && !running.value) {
+        mangasStore.fetchMangas()
+      }
+
       if (running.value) {
         if (!pollTimer) {
           pollTimer = setInterval(refresh, 2000)
@@ -402,6 +469,12 @@ export default {
         clearInterval(pollTimer)
         pollTimer = null
       }
+    }
+
+    function selectStatus (val) {
+      if (filterStatus.value === val) return
+      filterStatus.value = val
+      onFilterChange()
     }
 
     function onFilterChange () {
@@ -433,8 +506,6 @@ export default {
 
     async function openBrowse () {
       browseModal.open = true
-      // 仅在重新打开时刷新目录数据；直接 browseTo(start) 让旧内容保留到新数据返回，
-      // 避免打开瞬间先塌陷成空列表，关闭时也不清空以配合退场动画
       const start = (newPath.value || '').trim()
       await browseTo(start)
       if (!browseModal.current && start) await browseTo('')
@@ -471,7 +542,6 @@ export default {
         message.value = t('library.added', { path: addedPath })
         newPath.value = ''
         await refresh()
-        // 添加成功后自动扫描该目录，免去手动再点一次扫描
         await triggerScan(addedPath)
       } else {
         message.value = res.message || t('library.add_failed')
@@ -495,7 +565,6 @@ export default {
     }
 
     function closeRemoveModal () {
-      // 同理：只关闭弹窗，不清空 root，避免退场动画时路径文字闪空
       removeModal.open = false
     }
 
@@ -509,6 +578,7 @@ export default {
         message.value = t('library.removed', { path: root.path })
         closeRemoveModal()
         await refresh()
+        mangasStore.fetchMangas()
       } else {
         message.value = res.message || t('library.remove_failed')
       }
@@ -551,7 +621,6 @@ export default {
         rebuilding.value = false
         return
       }
-      // 重建完成后自动解除按钮禁用
       setTimeout(() => { rebuilding.value = false }, 3000)
     }
 
@@ -586,13 +655,17 @@ export default {
     }
 
     function statusClass (status) {
-      const base = 'rounded px-2 py-0.5 text-xs font-medium '
-      if (status === 'ready') return base + 'bg-accent-100 text-accent-800'
-      if (status === 'error') return base + 'bg-red-100 text-red-800'
-      return base + 'bg-yellow-100 text-yellow-800'
+      const base = 'inline-flex items-center rounded px-2 py-0.5 text-xs font-medium '
+      if (status === 'ready') return base + 'bg-accent-100 text-accent-800 dark:bg-darkAccent-500/20 dark:text-darkAccent-300'
+      if (status === 'error') return base + 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300'
+      return base + 'bg-yellow-100 text-yellow-800 dark:bg-yellow-500/20 dark:text-yellow-300'
     }
 
-    onMounted(refresh)
+    onMounted(() => {
+      document.title = t('navigation.library')
+      pageTitle.value = t('navigation.library')
+      refresh()
+    })
     onUnmounted(() => {
       if (pollTimer) clearInterval(pollTimer)
     })
@@ -621,6 +694,7 @@ export default {
       browseTo,
       closeBrowseModal,
       selectCurrentDir,
+      selectStatus,
       triggerScan,
       onFilterChange,
       goPage,

@@ -284,7 +284,8 @@
     "sign_in": "Sign In"
   },
   "library": {
-    "directories": "Directories",
+    "directories": "Scan directories",
+    "page_subtitle": "Manage local manga folders and inspect indexed archives in place.",
     "add_directory": "Add a directory to scan",
     "path_hint_short": "Read in place, no copy or extract",
     "path_hint": "Teemii recursively scans the directory for .cbz / .cbr / .zip / .rar / .7z / .cb7 archives and plain image folders, reading them in place without copying or extracting to disk.",

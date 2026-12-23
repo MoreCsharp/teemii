@@ -10,22 +10,27 @@
 
         <nav class="mt-7 flex-1" aria-label="desktop navigation">
           <ul role="list" class="flex flex-col items-center gap-1">
-            <li v-for="item in navigation" :key="item.name">
-              <router-link :to="item.href"
-                           :class="[item.current
-                             ? 'bg-accent-50 text-accent-600 dark:bg-darkAccent-500/15 dark:text-darkAccent-300'
-                             : 'text-main-500 hover:bg-main-100 hover:text-main-800 dark:text-light-200 dark:hover:bg-darkMain-500 dark:hover:text-light-50',
-                           'group flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-1 py-2.5 text-[10.5px] font-medium leading-none transition-colors']"
-                           :aria-current="item.current ? 'page' : undefined">
-                <component :is="iconoir[item.icon]" v-if="isLoaded"
-                           :class="[item.current
-                             ? 'text-accent-600 dark:text-darkAccent-300'
-                             : 'text-main-400 group-hover:text-main-700 dark:text-light-300 dark:group-hover:text-light-100',
-                           'h-5 w-5 shrink-0 transition-colors']"
-                           aria-hidden="true"/>
-                <span class="max-w-full truncate">{{ item.name }}</span>
-              </router-link>
-            </li>
+            <template v-for="(item, idx) in navigation" :key="item.href">
+              <li v-if="idx === 2" class="my-1.5 w-8" aria-hidden="true">
+                <div class="h-px w-full bg-main-200 dark:bg-darkMain-300/60"></div>
+              </li>
+              <li>
+                <router-link :to="item.href"
+                             :class="[item.current
+                               ? 'bg-accent-50 text-accent-600 dark:bg-darkAccent-500/15 dark:text-darkAccent-300'
+                               : 'text-main-500 hover:bg-main-100 hover:text-main-800 dark:text-light-200 dark:hover:bg-darkMain-500 dark:hover:text-light-50',
+                             'group flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-1 py-2.5 text-[10.5px] font-medium leading-none transition-colors']"
+                             :aria-current="item.current ? 'page' : undefined">
+                  <component :is="iconoir[item.icon]" v-if="isLoaded"
+                             :class="[item.current
+                               ? 'text-accent-600 dark:text-darkAccent-300'
+                               : 'text-main-400 group-hover:text-main-700 dark:text-light-300 dark:group-hover:text-light-100',
+                             'h-5 w-5 shrink-0 transition-colors']"
+                             aria-hidden="true"/>
+                  <span class="max-w-full truncate">{{ item.name }}</span>
+                </router-link>
+              </li>
+            </template>
             <li v-if="manga" class="mt-3">
               <div class="mx-auto mb-3 h-px w-10 bg-main-200 dark:bg-darkMain-300"></div>
               <a :href="storeHelpers.getMangaHREF(manga)"
@@ -93,23 +98,28 @@
           <div class="mt-5 h-0 flex-1 overflow-y-auto px-2">
             <nav class="flex h-full flex-col" aria-label="mobile navigation">
               <ul role="list" class="space-y-1">
-                <li v-for="item in navigation" :key="item.name">
-                  <router-link :to="item.href"
-                               @click="mobileMenuOpen = false"
-                               :class="[item.current
-                                 ? 'bg-accent-50 text-accent-600 dark:bg-darkAccent-500/15 dark:text-darkAccent-300'
-                                 : 'text-main-600 hover:bg-main-100 hover:text-main-900 dark:text-light-200 dark:hover:bg-darkMain-500 dark:hover:text-light-50',
-                                 'group flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors']"
-                               :aria-current="item.current ? 'page' : undefined">
-                    <component :is="iconoir[item.icon]"
-                               :class="[item.current
-                                 ? 'text-accent-600 dark:text-darkAccent-300'
-                                 : 'text-main-400 group-hover:text-main-700 dark:text-light-300 dark:group-hover:text-light-100',
-                                 'mr-3 h-5 w-5 shrink-0 transition-colors']"
-                               aria-hidden="true"/>
-                    <span>{{ item.name }}</span>
-                  </router-link>
-                </li>
+                <template v-for="(item, idx) in navigation" :key="item.href">
+                  <li v-if="idx === 2" class="py-1.5" aria-hidden="true">
+                    <div class="mx-2 h-px bg-main-200 dark:bg-darkMain-300/60"></div>
+                  </li>
+                  <li>
+                    <router-link :to="item.href"
+                                 @click="mobileMenuOpen = false"
+                                 :class="[item.current
+                                   ? 'bg-accent-50 text-accent-600 dark:bg-darkAccent-500/15 dark:text-darkAccent-300'
+                                   : 'text-main-600 hover:bg-main-100 hover:text-main-900 dark:text-light-200 dark:hover:bg-darkMain-500 dark:hover:text-light-50',
+                                   'group flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors']"
+                                 :aria-current="item.current ? 'page' : undefined">
+                      <component :is="iconoir[item.icon]"
+                                 :class="[item.current
+                                   ? 'text-accent-600 dark:text-darkAccent-300'
+                                   : 'text-main-400 group-hover:text-main-700 dark:text-light-300 dark:group-hover:text-light-100',
+                                   'mr-3 h-5 w-5 shrink-0 transition-colors']"
+                                 aria-hidden="true"/>
+                      <span>{{ item.name }}</span>
+                    </router-link>
+                  </li>
+                </template>
                 <li v-if="manga">
                   <div class="mx-2 my-2 h-px bg-main-200 dark:bg-darkMain-300"></div>
                   <a :href="storeHelpers.getMangaHREF(manga)" @click="mobileMenuOpen = false"
@@ -150,8 +160,8 @@
 </template>
 
 <script>
-import { ref, onMounted, computed, watchEffect } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, computed } from 'vue'
+import { useRoute } from 'vue-router'
 import * as heroIcons from '@heroicons/vue/24/outline'
 import { useSocketStore } from '@/stores/socketsStore'
 import { useMangaStore } from '@/stores/mangasStore'
@@ -186,23 +196,27 @@ export default {
     TransitionRoot
   },
   setup () {
-    const { i18next, t } = useTranslation()
-    const router = useRouter()
-    const previousRoutePath = ref('')
-    const currentRoutePath = ref('')
+    const { t } = useTranslation()
+    const route = useRoute()
 
-    const navigation = ref([])
+    const isRouteActive = (href) => {
+      const p = route.path || '/'
+      if (href === '/') return p === '/'
+      return p === href || p.startsWith(`${href}/`)
+    }
 
-    watchEffect(() => {
-      navigation.value = [
-        { name: t('navigation.home'), href: '/', primary: true, icon: 'HomeSimple', current: false },
-        { name: t('navigation.library'), href: '/library', primary: true, icon: 'Folder', current: false },
-        { name: t('navigation.collection'), href: '/mangas', primary: true, icon: 'BookStack', current: false },
-        { name: t('navigation.settings'), href: '/settings', primary: false, icon: 'Settings', current: false }
-      ]
+    // 左侧导航顺序：阅读区（首页 -> 收藏）在前，管理区（目录 -> 设置）在后
+    const navigation = computed(() => [
+      { name: t('navigation.home'), href: '/', primary: true, icon: 'HomeSimple', current: isRouteActive('/') },
+      { name: t('navigation.collection'), href: '/mangas', primary: true, icon: 'BookStack', current: isRouteActive('/mangas') },
+      { name: t('navigation.library'), href: '/library', primary: false, icon: 'Folder', current: isRouteActive('/library') },
+      { name: t('navigation.settings'), href: '/settings', primary: false, icon: 'Settings', current: isRouteActive('/settings') }
+    ])
+
+    const navTitle = computed(() => {
+      const active = navigation.value.find(item => item.current)
+      return active ? active.name : t('navigation.home')
     })
-
-    const navTitle = ref('Home')
     const isLoaded = ref(false)
     const mobileMenuOpen = ref(false)
 
@@ -222,22 +236,6 @@ export default {
       } else {
         return t('navigation.backend_stopped')
       }
-    })
-
-    function updateNavigation () {
-      navigation.value.forEach((item) => {
-        item.current = item.href === currentRoutePath.value
-        if (item.current) {
-          navTitle.value = item.name
-        }
-      })
-    }
-
-    router.beforeEach((to, from, next) => {
-      previousRoutePath.value = from.fullPath
-      currentRoutePath.value = to.fullPath
-      updateNavigation()
-      next()
     })
 
     onMounted(() => {

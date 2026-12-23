@@ -285,6 +285,7 @@
   },
   "library": {
     "directories": "扫描目录",
+    "page_subtitle": "配置本地漫画目录，就地扫描压缩包与图片文件夹并管理索引状态。",
     "add_directory": "添加要扫描的目录",
     "path_hint_short": "就地读取，不复制不解压",
     "path_hint": "Teemii 会递归扫描该目录下的 .cbz / .cbr / .zip / .rar / .7z / .cb7 压缩包与纯图片文件夹，就地读取内容，不复制文件也不解压落盘。",
