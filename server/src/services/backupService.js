@@ -193,4 +193,56 @@ async function listAllBackups () {
   }
 }
 
-module.exports = { backup, restore, listAllBackups }
+/**
+ * Deletes a single backup archive from the backup directory.
+ *
+ * `targetPath` may be an absolute path (as returned by listAllBackups) or a
+ * bare file name. The resolved path must stay strictly inside BACKUP_DIR and
+ * point at a .zip archive, otherwise the request is rejected.
+ *
+ * @param {string} targetPath - Absolute path or file name of the backup to delete.
+ * @returns {Promise<{deleted: string}>} Name of the deleted archive.
+ */
+async function deleteBackup (targetPath) {
+  const badRequest = (message) => {
+    const error = new Error(message)
+    error.statusCode = 400
+    return error
+  }
+
+  if (typeof targetPath !== 'string' || !targetPath.trim()) {
+    throw badRequest('A backup file name or path is required')
+  }
+
+  const backupDir = path.resolve(BACKUP_DIR)
+  const resolved = path.resolve(backupDir, targetPath)
+
+  // reject anything that escapes the backup directory (e.g. ../etc/passwd)
+  if (!resolved.startsWith(backupDir + path.sep)) {
+    throw badRequest('Invalid backup file path')
+  }
+
+  if (!resolved.toLowerCase().endsWith('.zip')) {
+    throw badRequest('Only .zip backup archives can be deleted')
+  }
+
+  try {
+    const stats = await fs.promises.lstat(resolved)
+    if (!stats.isFile()) {
+      throw badRequest('Invalid backup file path')
+    }
+  } catch (error) {
+    if (error.statusCode) throw error
+    if (error.code === 'ENOENT') {
+      const notFound = new Error('Backup file not found')
+      notFound.statusCode = 404
+      throw notFound
+    }
+    throw error
+  }
+
+  await fs.promises.unlink(resolved)
+  return { deleted: path.basename(resolved) }
+}
+
+module.exports = { backup, restore, listAllBackups, deleteBackup }

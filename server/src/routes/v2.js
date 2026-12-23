@@ -16,5 +16,6 @@ router.route('/backup').get(backupCtl.fetchBackups)
 router.route('/backup').post(backupCtl.doBackup)
 router.route('/backup/restore').post(backupCtl.doRestore)
 router.route('/backup/download').post(backupCtl.downloadBackup)
+router.route('/backup').delete(backupCtl.deleteBackup)
 
 module.exports = router

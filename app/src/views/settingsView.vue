@@ -2,7 +2,7 @@
   <div class="container mx-auto px-4 pb-16 sm:px-6 lg:px-8">
     <!-- 顶部标题 + Tab 切换 -->
     <div
-        class="sticky left-0 top-0 z-20 -mx-4 mb-8 rounded-b-lg bg-white/85 px-4 pt-4 backdrop-blur-xl transition-all duration-100 dark:bg-darkMain-800/85 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        class="sticky left-0 top-0 z-20 -mx-4 mb-8 rounded-b-lg border-b border-main-200/80 bg-white/85 px-4 pt-4 backdrop-blur-xl transition-all duration-100 dark:border-darkMain-300/40 dark:bg-darkMain-800/85 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
       <div class="mx-auto max-w-4xl">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h1 class="text-lg font-semibold text-main-900 dark:text-light-100">
@@ -41,7 +41,7 @@
 
       <!-- 外观与语言 -->
       <section
-          class="rounded-lg border border-light-600/25 bg-white p-5 shadow-sm dark:border-darkMain-600/50 dark:bg-darkMain-800/60">
+          class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <h2 class="text-base font-semibold text-main-900 dark:text-light-100">
           {{ t('settings.user_interface') }}
         </h2>
@@ -66,7 +66,7 @@
 
       <!-- 访问安全（沿用 settingsConfig.json 的 security 段保存逻辑） -->
       <section v-for="section in settingsConfig.sections" :key="section.id"
-               class="rounded-lg border border-light-600/25 bg-white p-5 shadow-sm dark:border-darkMain-600/50 dark:bg-darkMain-800/60">
+               class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t(section.title) }}</h2>
         <p class="mt-1 text-xs leading-relaxed text-main-500 dark:text-light-500">{{ t(section.desc) }}</p>
 
@@ -96,7 +96,7 @@
 
       <!-- 数据与备份（直接内嵌，不再用弹窗） -->
       <section
-          class="rounded-lg border border-light-600/25 bg-white p-5 shadow-sm dark:border-darkMain-600/50 dark:bg-darkMain-800/60">
+          class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('settings.backup') }}</h2>
@@ -152,6 +152,13 @@
                                  @click="launchRestore(item)">
                       {{ t('settings.restore') }}
                     </TBaseButton>
+                    <TBaseButton :rounded="true" size="xs" variant="secondary"
+                                 class="!border-red-200 !bg-red-50 !text-red-600 hover:!bg-red-100 dark:!border-red-500/40 dark:!bg-red-500/10 dark:!text-red-300 dark:hover:!bg-red-500/20"
+                                 :disabled="restoring || deletingFile === item.file"
+                                 :contentLoading="deletingFile === item.file"
+                                 @click="launchDelete(item)">
+                      {{ deletingFile === item.file ? t('settings.deleting') : t('settings.delete') }}
+                    </TBaseButton>
                   </div>
                 </td>
               </tr>
@@ -163,7 +170,7 @@
 
       <!-- 运行信息 -->
       <section
-          class="rounded-lg border border-light-600/25 bg-white p-5 shadow-sm dark:border-darkMain-600/50 dark:bg-darkMain-800/60">
+          class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('settings.runtime_info') }}</h2>
         <p class="mt-1 text-xs leading-relaxed text-main-500 dark:text-light-500">
           {{ t('settings.runtime_info_desc') }}
@@ -237,7 +244,10 @@
               <li v-for="item in schedulers.items" :key="item.name"
                   class="flex flex-wrap items-start justify-between gap-3 rounded-md bg-main-50/60 px-3 py-2 dark:bg-darkMain-700/40">
                 <div class="min-w-0 flex-1">
-                  <p class="text-sm font-medium text-main-900 dark:text-light-100">{{ item.name }}</p>
+                  <p class="text-sm font-medium text-main-900 dark:text-light-100">{{ schedulerLabel(item) }}</p>
+                  <p v-if="schedulerDesc(item)" class="mt-0.5 text-xs text-main-500 dark:text-light-500">
+                    {{ schedulerDesc(item) }}
+                  </p>
                   <p class="mt-0.5 text-xs text-main-500 dark:text-light-500">
                     {{ cronLabel(item.cronPattern) }}
                   </p>
@@ -261,7 +271,7 @@
     <!-- ================= Tab 2：运行日志 ================= -->
     <div v-if="activeTab === 'logs'" class="mx-auto max-w-4xl space-y-4">
       <section
-          class="rounded-lg border border-light-600/25 bg-white p-5 shadow-sm dark:border-darkMain-600/50 dark:bg-darkMain-800/60">
+          class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-main-900 dark:text-light-100">{{ t('general.logs') }}</h2>
@@ -330,7 +340,7 @@
 <script setup>
 // eslint-disable-next-line no-undef
 import { useTranslation } from 'i18next-vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import libraryAPI from '@/api/library'
 import { useNotificationStore } from '@/stores/notificationsStore'
 import helpersUtils from '@/utils/helpers.js'
@@ -343,6 +353,8 @@ import { backendSys, pageTitle } from '@/global'
 import { useDialogStore } from '@/stores/dialogsStore.js'
 import { useUserInterfaceStore } from '@/stores/userInterfaceStore.js'
 import cronstrue from 'cronstrue'
+// 注册 zh_CN 语言包（副作用导入：将 zh_CN 挂到 cronstrue.locales 上）
+import 'cronstrue/locales/zh_CN.js'
 import i18next from 'i18next'
 
 const { t } = useTranslation()
@@ -460,6 +472,7 @@ const backups = reactive({ data: [], loading: false })
 const backupRunning = ref(false)
 const restoring = ref(false)
 const downloadingFile = ref('')
+const deletingFile = ref('')
 
 // 按时间倒序（最新的在最上面）
 const sortedBackups = computed(() => {
@@ -570,6 +583,39 @@ async function launchRestore (backupItem) {
   }
 }
 
+async function launchDelete (backupItem) {
+  const payload = {
+    title: t('settings.delete_backup'),
+    message: t('settings.delete_backup_desc', { file: backupItem.file }),
+    yesLabel: t('settings.delete'),
+    noLabel: t('general.no'),
+    variant: 'danger',
+    hideNoButton: false
+  }
+
+  const go = await dialogStore.openDialog(payload)
+  if (!go) return
+
+  deletingFile.value = backupItem.file
+  const response = await libraryAPI.deleteBackup({ path: backupItem.path })
+  deletingFile.value = ''
+
+  if (response.success) {
+    notificationsStore.showNotification({
+      title: t('settings.delete_backup'),
+      message: t('settings.backup_deleted'),
+      type: 'success'
+    })
+    await fetchBackups()
+  } else {
+    notificationsStore.showNotification({
+      title: t('settings.delete_backup'),
+      message: response.message || t('settings.backup_delete_error'),
+      type: 'error'
+    })
+  }
+}
+
 // ---- 定时任务（按需拉取，无轮询） ----
 const schedulers = reactive({ items: [], loading: false })
 const scanning = ref(false)
@@ -595,10 +641,46 @@ function onSchedulerToggle (event) {
   }
 }
 
+// 已知调度器 -> i18n 文案 key（未知调度器回落显示原始 name）
+const SCHEDULER_LABELS = {
+  maintenanceScheduler: 'settings.scheduler_maintenance',
+  computeReadingScheduler: 'settings.scheduler_compute_reading',
+  localScanScheduler: 'settings.scheduler_local_scan'
+}
+
+const SCHEDULER_DESCS = {
+  maintenanceScheduler: 'settings.scheduler_maintenance_desc',
+  computeReadingScheduler: 'settings.scheduler_compute_reading_desc',
+  localScanScheduler: 'settings.scheduler_local_scan_desc'
+}
+
+function schedulerLabel (item) {
+  const key = SCHEDULER_LABELS[item?.name]
+  return key ? t(key) : (item?.name || '-')
+}
+
+function schedulerDesc (item) {
+  const key = SCHEDULER_DESCS[item?.name]
+  return key ? t(key) : ''
+}
+
+// 当前界面语言：跟随 i18next 实际生效语言，切换时驱动 cron 文案即时刷新
+const currentLanguage = ref(i18next.language || UserInterfaceStore.userLanguage || 'en')
+const handleLanguageChanged = (lng) => { currentLanguage.value = lng }
+i18next.on('languageChanged', handleLanguageChanged)
+onBeforeUnmount(() => {
+  i18next.off('languageChanged', handleLanguageChanged)
+})
+
+const isChineseLocale = computed(() => String(currentLanguage.value || '').toLowerCase().startsWith('zh'))
+
 function cronLabel (pattern) {
   if (!pattern) return '-'
   try {
-    return cronstrue.toString(pattern)
+    if (isChineseLocale.value) {
+      return cronstrue.toString(pattern, { locale: 'zh_CN' })
+    }
+    return cronstrue.toString(pattern, { locale: 'en' })
   } catch (e) {
     return pattern
   }

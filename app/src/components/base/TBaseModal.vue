@@ -2,11 +2,11 @@
   <Teleport to="body">
     <TransitionRoot appear as="template" :show="show">
       <Dialog as="div" static class="fixed inset-0 z-40 overflow-y-auto" :open="show" @close="$emit('close')">
-        <div class="flex min-h-screen  items-end  justify-center  px-4 text-center sm:block sm:px-2">
+        <div class="flex min-h-screen items-end justify-center px-4 text-center sm:block sm:px-2">
           <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100"
                            leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
             <DialogOverlay
-                class="fixed inset-0 bg-main-700/25 transition-opacity"
+                class="fixed inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity"
             />
           </TransitionChild>
 
@@ -21,12 +21,11 @@
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
             <div
-                :class="`inline-block align-middle bg-white dark:bg-darkMain-800 rounded-lg text-left overflow-hidden
-                 relative shadow-xl transition-all dark:border-darkMain-800 my-4 ${modalSize} sm:w-full border border-main-300
-                 rounded shadow-xl`"
+                :class="`inline-block align-middle bg-white dark:bg-darkMain-600 text-left overflow-hidden
+                 relative my-4 border border-main-200 dark:border-darkMain-300/70 rounded-xl shadow-2xl transition-all ${modalSize} sm:w-full`"
             >
               <div v-if="hasHeaderSlot"
-                   class="flex items-center justify-between px-6 py-4 text-lg font-medium text-black">
+                   class="flex items-center justify-between border-b border-main-200 px-6 py-4 text-lg font-semibold text-main-900 dark:border-darkMain-300/70 dark:text-light-100">
                 <slot name="header"/>
               </div>
 

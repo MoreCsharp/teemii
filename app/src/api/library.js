@@ -120,6 +120,44 @@ const deleteWithResponse = (url) => {
  *   // Handle response...
  * });
  */
+/**
+ * Performs an HTTP DELETE request carrying a JSON body.
+ *
+ * `axios.delete(url, { data: payload })` is required — passing the payload as
+ * the second argument would be treated as axios config and silently dropped.
+ *
+ * @param {string} url - The URL where the HTTP DELETE request should be sent.
+ * @param {Object} payload - JSON body sent with the request.
+ * @returns {Promise<Object>} Resolves with the response data or an error object.
+ */
+const deleteWithPayload = async (url, payload = {}) => {
+  try {
+    const headers = {}
+    const authStore = useAuthStore()
+    if (authStore.isLoggedIn) {
+      headers.Authorization = `Bearer ${authStore.getJWT}`
+    }
+    const response = await axios.delete(url, { headers, data: payload })
+
+    if (response.status >= 200 && response.status < 300) {
+      return { success: true, body: response.data }
+    }
+
+    return {
+      success: false,
+      status: response.status,
+      message: response.statusText || 'An unknown error occurred'
+    }
+  } catch (error) {
+    return {
+      success: false,
+      status: error.response?.status,
+      message: error.response?.data?.message || error.response?.data?.error || error.message || 'An unknown error occurred',
+      data: error.response?.data || null
+    }
+  }
+}
+
 const fetchWithRetry = async (url, useCache = false, retries = 3, backoff = 300) => {
   let lastError
 
@@ -457,6 +495,11 @@ export default {
     return await postWithRetry(endpoint, payload, 1)
   },
 
+  async deleteBackup (payload) {
+    const endpoint = '/api/v2/backup'
+    return await deleteWithPayload(endpoint, payload)
+  },
+
   async downloadBackup (payload) {
     const endpoint = '/api/v2/backup/download'
     const headers = {}
@@ -466,7 +509,7 @@ export default {
       headers.Authorization = `Bearer ${authStore.getJWT}`
     }
     return await axios.post(endpoint, payload, { responseType: 'blob', headers })
-  },
+  }
 
   // scrobblers API,
 

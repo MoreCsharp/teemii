@@ -39,19 +39,19 @@ defineProps({
   startColor: {
     type: String,
     required: false,
-    default: '#00c9a7'
+    default: '#0f766e'
   },
   // Sets the end color of the inner stroke (gradient).
   stopColor: {
     type: String,
     required: false,
-    default: '#00c9a7'
+    default: '#14b8a6'
   },
   // Sets the color of the inner stroke to be applied to the shape.
   innerStrokeColor: {
     type: String,
     required: false,
-    default: '#99e9dc'
+    default: '#ccfbf1'
   },
   // Sets the width of the stroke to be applied to the shape.
   // Read more: https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke-width

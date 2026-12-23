@@ -2,11 +2,11 @@
   <div class="container mx-auto overflow-y-visible">
     <!-- 顶部：概览 + 操作 -->
     <div
-        class="sticky left-0 top-0 z-20 mx-auto mb-8 rounded-b-lg bg-white/80 px-8 pb-4 backdrop-blur-xl transition-all duration-100 dark:bg-darkMain-800/80">
+        class="sticky left-0 top-0 z-20 mx-auto mb-8 rounded-b-lg border-b border-main-200/80 bg-white/85 px-8 pb-4 backdrop-blur-xl transition-all duration-100 dark:border-darkMain-300/40 dark:bg-darkMain-800/85">
       <div class="flex flex-wrap items-start justify-between gap-4 pt-4">
         <div>
-          <p class="text-base dark:text-light-50">{{ t('navigation.library') }}</p>
-          <p class="text-xs tracking-tight dark:text-light-600">
+          <h1 class="text-lg font-semibold text-main-900 dark:text-light-100">{{ t('navigation.library') }}</h1>
+          <p class="mt-1 text-xs tracking-tight text-main-500 dark:text-light-600">
             <b>{{ roots.length }}</b> {{ t('library.directories') }}
             · <b>{{ counts.ready }}</b> {{ t('library.status_ready') }}
             · <b>{{ counts.error }}</b> {{ t('library.status_error') }}
@@ -29,15 +29,15 @@
       </div>
     </div>
 
-    <div class="px-4 sm:px-0">
+    <div class="px-4 pb-16 sm:px-0">
       <!-- 提示信息 -->
       <div v-if="message"
-           class="mb-4 rounded-md border-l-4 border-accent-500 bg-accent-50/50 p-3 text-sm dark:bg-darkMain-700/40">
+           class="mb-5 rounded-lg border border-accent-200 bg-accent-50/70 px-4 py-2.5 text-sm text-accent-800 dark:border-darkAccent-700/60 dark:bg-darkAccent-900/30 dark:text-darkAccent-200">
         {{ message }}
       </div>
 
       <!-- 新增目录 -->
-      <div class="mb-8">
+      <div class="mb-8 rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <!-- items-end 让按钮与输入框底对齐；说明文字必须放在这个 flex 行之外，
              否则左列被撑高，按钮会跟着对齐到文字底部，导致按钮和输入框错位 -->
         <div class="flex flex-wrap items-end gap-3">
@@ -65,15 +65,15 @@
       <div class="mb-10">
         <h3 class="mb-3 text-lg font-bold text-main-900 dark:text-light-100">{{ t('library.directories') }}</h3>
 
-        <p v-if="!roots.length" class="text-sm text-main-400 dark:text-light-600">
+        <p v-if="!roots.length" class="rounded-xl border border-dashed border-main-200 bg-white/60 px-4 py-6 text-center text-sm text-main-400 dark:border-darkMain-300/50 dark:bg-darkMain-600/40 dark:text-light-600">
           {{ t('library.no_directories') }}
         </p>
 
         <div v-for="root in roots" :key="root.id"
-             class="mb-2 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-light-600/20 p-4 dark:border-darkMain-600/40">
+             class="mb-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
           <div class="min-w-0 flex-1">
             <p class="break-all text-sm font-medium text-main-900 dark:text-light-100">{{ root.path }}</p>
-            <p class="text-xs text-main-400 dark:text-light-600">
+            <p class="mt-1 text-xs text-main-400 dark:text-light-600">
               <template v-if="root.lastScanAt">
                 {{ t('library.last_scan') }}: {{ formatDate(root.lastScanAt) }} —
                 {{ summarize(root.lastScanResult) }}
@@ -102,6 +102,7 @@
       <div v-if="archives.length || filterStatus || archiveSearch">
         <h3 class="mb-3 text-lg font-bold text-main-900 dark:text-light-100">{{ t('library.archives') }}</h3>
 
+        <div class="rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <!-- 筛选：状态 + 路径搜索 -->
         <div class="mb-4 flex flex-wrap items-end gap-3">
           <div class="w-44">
@@ -125,29 +126,30 @@
         </div>
 
         <table class="w-full table-auto text-sm">
-          <thead class="border-b border-light-600/20 text-left text-xs uppercase text-main-400 dark:border-darkMain-600/40 dark:text-light-500">
+          <thead class="border-b border-main-200/80 text-left text-xs uppercase text-main-400 dark:border-darkMain-300/50 dark:text-light-500">
           <tr>
-            <th class="py-2">{{ t('library.archive_path') }}</th>
-            <th class="py-2">{{ t('library.archive_status') }}</th>
-            <th class="py-2">{{ t('library.archive_pages') }}</th>
+            <th class="py-2 font-medium">{{ t('library.archive_path') }}</th>
+            <th class="py-2 font-medium">{{ t('library.archive_status') }}</th>
+            <th class="py-2 font-medium">{{ t('library.archive_pages') }}</th>
           </tr>
           </thead>
-          <tbody class="divide-y divide-light-600/10 dark:divide-darkMain-700/20">
-          <tr v-for="a in archives" :key="a.path">
-            <td class="max-w-0 break-all py-2 pr-4 text-main-700 dark:text-light-300">{{ a.path }}</td>
-            <td class="py-2">
+          <tbody class="divide-y divide-main-100 dark:divide-darkMain-300/40">
+          <tr v-for="a in archives" :key="a.path" class="transition-colors hover:bg-main-50/60 dark:hover:bg-darkMain-500/40">
+            <td class="max-w-0 break-all py-2.5 pr-4 text-main-700 dark:text-light-300">{{ a.path }}</td>
+            <td class="py-2.5">
               <span :class="statusClass(a.status)">{{ a.status }}</span>
               <span v-if="a.note" class="ml-2 text-xs text-main-400">{{ a.note }}</span>
             </td>
-            <td class="py-2 text-main-700 dark:text-light-300">{{ a.pageCount ?? '-' }}</td>
+            <td class="py-2.5 text-main-700 dark:text-light-300">{{ a.pageCount ?? '-' }}</td>
           </tr>
           <tr v-if="!archives.length && !loading">
-            <td colspan="3" class="py-4 text-center text-sm text-main-400 dark:text-light-600">
+            <td colspan="3" class="py-6 text-center text-sm text-main-400 dark:text-light-600">
               {{ t('library.archive_empty') }}
             </td>
           </tr>
           </tbody>
         </table>
+        </div>
 
         <!-- 分页控件（对接后端 pagination） -->
         <div v-if="pagination.totalPages > 1"
@@ -191,7 +193,7 @@
       </template>
       <div class="mx-6 mb-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="min-w-0 flex-1 break-all rounded bg-main-50 px-3 py-2 font-mono text-xs text-main-700 dark:bg-darkMain-700 dark:text-light-300">
+          <p class="min-w-0 flex-1 break-all rounded-lg border border-main-200/80 bg-main-50 px-3 py-2 font-mono text-xs text-main-700 dark:border-darkMain-300/50 dark:bg-darkMain-700 dark:text-light-300">
             {{ browseModal.current || '/' }}
           </p>
           <TBaseButton size="sm" variant="secondary" :rounded="true"
@@ -201,19 +203,23 @@
           </TBaseButton>
         </div>
 
-        <div class="max-h-72 min-h-32 overflow-y-auto rounded-md border border-light-600/20 dark:border-darkMain-600/40">
-          <p v-if="browseModal.loading" class="p-4 text-center text-sm text-main-400">
+        <div class="max-h-72 min-h-32 overflow-y-auto rounded-lg border border-main-200/80 bg-white dark:border-darkMain-300/50 dark:bg-darkMain-700/40">
+          <p v-if="browseModal.loading" class="p-6 text-center text-sm text-main-400">
             {{ t('library.browse_loading') }}
           </p>
-          <p v-else-if="!browseModal.directories.length" class="p-4 text-center text-sm text-main-400 dark:text-light-600">
+          <p v-else-if="!browseModal.directories.length" class="p-6 text-center text-sm text-main-400 dark:text-light-600">
             {{ t('library.browse_empty') }}
           </p>
-          <ul v-else class="divide-y divide-light-600/10 dark:divide-darkMain-700/20">
+          <ul v-else class="divide-y divide-main-100 dark:divide-darkMain-300/40">
             <li v-for="dir in browseModal.directories" :key="dir.path"
-                class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm text-main-700 hover:bg-accent-50 dark:text-light-300 dark:hover:bg-darkMain-700"
+                class="group flex cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-sm text-main-700 transition-colors hover:bg-accent-50 dark:text-light-300 dark:hover:bg-darkMain-500/60"
                 @click="browseTo(dir.path)">
-              <span class="min-w-0 flex-1 break-all">{{ dir.name }}</span>
-              <component :is="heroIcons['ChevronRightIcon']" class="h-4 w-4 shrink-0 text-main-400"/>
+              <span class="flex min-w-0 flex-1 items-center gap-2">
+                <component :is="heroIcons['FolderIcon']" class="h-4 w-4 shrink-0 text-accent-500 dark:text-darkAccent-400"/>
+                <span class="min-w-0 break-all group-hover:text-accent-800 dark:group-hover:text-light-100">{{ dir.name }}</span>
+              </span>
+              <component :is="heroIcons['ChevronRightIcon']"
+                         class="h-4 w-4 shrink-0 text-main-300 transition-transform group-hover:translate-x-0.5 group-hover:text-accent-600 dark:text-darkMain-200 dark:group-hover:text-darkAccent-300"/>
             </li>
           </ul>
         </div>
@@ -427,18 +433,16 @@ export default {
 
     async function openBrowse () {
       browseModal.open = true
-      browseModal.current = ''
-      browseModal.parent = null
-      browseModal.directories = []
-      // 以输入框已有路径为起点，失败则回落到根
+      // 仅在重新打开时刷新目录数据；直接 browseTo(start) 让旧内容保留到新数据返回，
+      // 避免打开瞬间先塌陷成空列表，关闭时也不清空以配合退场动画
       const start = (newPath.value || '').trim()
       await browseTo(start)
       if (!browseModal.current && start) await browseTo('')
     }
 
     function closeBrowseModal () {
+      // 只关闭弹窗：保留 current/directories，避免 200ms 退场动画中内容先行塌陷
       browseModal.open = false
-      browseModal.directories = []
     }
 
     function selectCurrentDir () {
@@ -491,9 +495,8 @@ export default {
     }
 
     function closeRemoveModal () {
+      // 同理：只关闭弹窗，不清空 root，避免退场动画时路径文字闪空
       removeModal.open = false
-      removeModal.root = null
-      removeModal.purge = false
     }
 
     async function confirmRemoveRoot () {

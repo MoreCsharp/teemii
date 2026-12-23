@@ -1,36 +1,4 @@
 <template>
-  <TransitionRoot as="template" :show="selected.open">
-    <Dialog as="div" class="fixed inset-0 z-40 overflow-hidden backdrop-blur-sm" @close="selected.open = false">
-      <div class="absolute inset-0 overflow-hidden">
-        <TransitionChild
-            as="template"
-            enter="ease-out duration-300"
-            enter-from="opacity-0"
-            enter-to="opacity-100"
-            leave="ease-in duration-200"
-            leave-from="opacity-100"
-            leave-to="opacity-0"
-        >
-          <DialogOverlay
-              class="fixed inset-0 bg-main-500/75 transition-opacity"
-          />
-        </TransitionChild>
-        <div class="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10 sm:pl-16">
-          <TransitionChild
-              as="template"
-              enter="ease-out duration-300"
-              enter-from="translate-x-full"
-              enter-to="translate-x-0"
-              leave="ease-in duration-200"
-              leave-from="translate-x-0"
-              leave-to="translate-x-full"
-          >
-          </TransitionChild>
-        </div>
-      </div>
-    </Dialog>
-  </TransitionRoot>
-
   <div v-if="mangaCount<1 && isLoaded" class="container mx-auto w-full px-8">
     <div class="flex h-screen flex-col items-center justify-center">
       <div class="text-center">
@@ -45,31 +13,38 @@
     </div>
   </div>
 
-  <div v-if="mangaCount>0" class="container mx-auto w-full px-8">
-    <section class="pb-8">
-      <div class="stats mt-5 w-full text-light-900 shadow dark:bg-darkMain-600 dark:text-light-50">
-        <div class="stat">
-          <div class="stat-figure">
-            <component :is="heroIcons['BookOpenIcon']" class="h-8 w-8"/>
+  <div v-if="mangaCount>0" class="container mx-auto w-full px-4 pb-12 sm:px-6 lg:px-8">
+    <!-- 概览统计 -->
+    <section class="pb-8 pt-5">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="flex items-center gap-4 rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600 dark:bg-darkAccent-900/40 dark:text-darkAccent-300">
+            <component :is="heroIcons['BookOpenIcon']" class="h-5 w-5"/>
+          </span>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-main-500 dark:text-light-500">{{ t('home.total_mangas') }}</p>
+            <p class="mt-0.5 text-2xl font-semibold leading-none tracking-tight text-main-900 dark:text-light-100">{{ mangaCount }}</p>
           </div>
-          <div class="stat-title text-main-500 dark:text-light-600">{{ t('home.total_mangas') }}</div>
-          <div class="stat-value text-main-500 dark:text-light-50">{{ mangaCount }}</div>
         </div>
 
-        <div class="stat">
-          <div class="stat-figure">
-            <component :is="heroIcons['Bars3BottomLeftIcon']" class="h-8 w-8"/>
+        <div class="flex items-center gap-4 rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600 dark:bg-darkAccent-900/40 dark:text-darkAccent-300">
+            <component :is="heroIcons['Bars3BottomLeftIcon']" class="h-5 w-5"/>
+          </span>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-main-500 dark:text-light-500">{{ t('home.total_chapters') }}</p>
+            <p class="mt-0.5 text-2xl font-semibold leading-none tracking-tight text-main-900 dark:text-light-100">{{ chapterCount }}</p>
           </div>
-          <div class="stat-title text-main-500 dark:text-light-600">{{ t('home.total_chapters') }}</div>
-          <div class="stat-value text-main-500 dark:text-light-50">{{ chapterCount }}</div>
         </div>
 
-        <div class="stat">
-          <div class="stat-figure">
-            <component :is="heroIcons['DocumentIcon']" class="h-8 w-8"/>
+        <div class="flex items-center gap-4 rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600 dark:bg-darkAccent-900/40 dark:text-darkAccent-300">
+            <component :is="heroIcons['DocumentIcon']" class="h-5 w-5"/>
+          </span>
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-main-500 dark:text-light-500">{{ t('home.page_read') }}</p>
+            <p class="mt-0.5 text-2xl font-semibold leading-none tracking-tight text-main-900 dark:text-light-100">{{ stats.totalPagesRead }}</p>
           </div>
-          <div class="stat-title text-main-500 dark:text-light-600">{{ t('home.page_read') }}</div>
-          <div class="stat-value text-main-500 dark:text-light-50">{{ stats.totalPagesRead }}</div>
         </div>
       </div>
     </section>
@@ -79,17 +54,17 @@
     </div>
 
     <section v-if="lastPubChapters.length>0" class="pb-8">
-      <div class="rounded-xl bg-white p-8 shadow dark:bg-darkMain-600">
-        <h3 class="self-start text-lg font-semibold leading-6 text-main-900 dark:text-light-600">
+      <div class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+        <h3 class="text-lg font-semibold leading-6 text-main-900 dark:text-light-100">
           {{ t('home.last_chapters') }}</h3>
-        <section class="">
+        <section class="mt-2">
           <TBaseCarousel uID="mbc" :slides="lastPubChapters"/>
         </section>
       </div>
     </section>
 
-    <section>
-      <div v-if="mangaCount > 0" class="rounded-xl bg-main-600 p-8 shadow dark:bg-darkMain-600">
+    <section class="space-y-8">
+      <div v-if="mangaCount > 0" class="rounded-xl border border-main-200/80 bg-white p-6 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
         <TBaseTabGroup vAlign="center">
           <TBaseTab :title="t('home.recently_added')">
             <section>
@@ -104,67 +79,67 @@
         </TBaseTabGroup>
       </div>
 
-      <template v-if="mangaCount > 0">
-        <div class="mt-8 rounded-xl bg-light-400 p-8 shadow dark:bg-darkMain-600">
-          <h3 class="mb-4 text-lg font-bold text-main-900 dark:text-light-600">{{ t('home.what_readings') }}</h3>
-          <div class="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-6">
+      <!-- 阅读画像：仅在有数据时渲染对应卡片 -->
+      <div v-if="showWhatReadings">
+        <h3 class="mb-4 text-lg font-bold text-main-900 dark:text-light-100">{{ t('home.what_readings') }}</h3>
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
 
-            <template v-if="genresStats?.labels?.length > 0">
-              <div class="flex flex-col items-center rounded-xl bg-white p-8 dark:bg-darkLight-500">
-                <h3 class="self-start text-lg font-semibold leading-6 text-main-900 dark:text-main-200">
-                  {{ t('general.genres') }}</h3>
-                <CChart v-if="isLoaded"
-                        class="h-[200px] w-[200px] text-main-500 dark:text-main-400 sm:h-[300px] sm:w-[300px]"
-                        type="doughnut"
-                        :height="300"
-                        :width="300"
-                        :redraw="true"
-                        :data="genresStats"
-                        :options="opts"/>
-              </div>
-            </template>
+          <template v-if="genresStats?.labels?.length > 0">
+            <div class="flex flex-col items-center rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+              <h3 class="self-start text-base font-semibold leading-6 text-main-900 dark:text-light-100">
+                {{ t('general.genres') }}</h3>
+              <CChart v-if="isLoaded"
+                      class="h-[200px] w-[200px] text-main-500 dark:text-main-400 sm:h-[240px] sm:w-[240px]"
+                      type="doughnut"
+                      :height="300"
+                      :width="300"
+                      :redraw="true"
+                      :data="genresStats"
+                      :options="opts"/>
+            </div>
+          </template>
 
-            <div class="flex flex-col items-center rounded-xl bg-white p-8 dark:bg-darkLight-500">
-              <h3 class="self-start text-lg font-semibold leading-6 text-main-900 dark:text-main-200">
+          <template v-if="topReadMangas?.length > 0">
+            <div class="flex flex-col rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+              <h3 class="self-start text-base font-semibold leading-6 text-main-900 dark:text-light-100">
                 {{ t('home.user_top_mangas') }}</h3>
-              <ul role="list" class="w-full">
-                <li v-for="manga in topReadMangas.slice(0,4)" :key="manga.slug" class="flex py-4">
+              <ul role="list" class="w-full divide-y divide-main-100 dark:divide-darkMain-300/40">
+                <li v-for="manga in topReadMangas.slice(0,4)" :key="manga.slug" class="flex items-center py-3">
                   <router-link :to="storeHelpers.getMangaRouterTo(manga)" class="shrink-0">
-                    <img class="h-auto w-16 rounded-sm object-cover"
+                    <img class="h-16 w-11 rounded object-cover"
                          :src="storeHelpers.getMangaCover(manga.id, 240, 360, 'cover')" alt=""/>
                   </router-link>
-                  <div class="ml-3 flex flex-col justify-center">
+                  <div class="ml-3 flex min-w-0 flex-col justify-center">
                     <router-link :to="storeHelpers.getMangaRouterTo(manga)">
-                      <p class="line-clamp-1 text-left text-xs font-medium uppercase tracking-widest text-main-600 dark:text-light-500">
+                      <p class="line-clamp-1 text-left text-sm font-medium text-main-800 dark:text-light-200">
                         {{ manga.canonicalTitle }}
                       </p>
                     </router-link>
                     <p v-for="(author, index) in (manga.authors || []).slice(0,2)" :key="index"
-                       class="line-clamp-1 text-left text-xs tracking-tight text-main-500 dark:text-main-400">
+                       class="line-clamp-1 text-left text-xs text-main-500 dark:text-light-500">
                       {{ storeHelpers.formatAuthor(author) }}
                     </p>
                   </div>
                 </li>
               </ul>
             </div>
+          </template>
 
-            <template v-if="stats?.authors?.length > 0">
-              <div class="flex flex-col items-center rounded-xl bg-white p-8 dark:bg-darkLight-500">
-                <h3 class="self-start text-lg font-semibold leading-6 text-main-900 dark:text-main-200">
-                  {{ t('home.user_top_authors') }}
-                </h3>
-                <ul role="list" class="w-full">
-                  <li v-for="(author, index) in stats?.authors.slice(0, 4)" :key="index" class="flex py-4">
-                    <TBaseAvatar :name="author.name" image="/assets/images/avatar.png" href="#"/>
-                  </li>
-                </ul>
-              </div>
-            </template>
+          <template v-if="stats?.authors?.length > 0">
+            <div class="flex flex-col rounded-xl border border-main-200/80 bg-white p-5 dark:border-darkMain-300/50 dark:bg-darkMain-600/80">
+              <h3 class="self-start text-base font-semibold leading-6 text-main-900 dark:text-light-100">
+                {{ t('home.user_top_authors') }}
+              </h3>
+              <ul role="list" class="w-full divide-y divide-main-100 dark:divide-darkMain-300/40">
+                <li v-for="(author, index) in stats?.authors.slice(0, 4)" :key="index" class="flex items-center py-3">
+                  <TBaseAvatar :name="author.name" image="/assets/images/avatar.png" href="#"/>
+                </li>
+              </ul>
+            </div>
+          </template>
 
-          </div>
         </div>
-      </template>
-
+      </div>
     </section>
 
   </div>
@@ -173,20 +148,12 @@
 <script>
 import { pageTitle } from '@/global.js'
 import storeHelpers from '@/stores/utils'
-import { onMounted, computed, ref, reactive } from 'vue'
+import { onMounted, computed, ref } from 'vue'
 import * as heroIcons from '@heroicons/vue/24/outline'
 import { CChart } from '@coreui/vue-chartjs'
-import {
-  TransitionChild,
-  TransitionRoot,
-  Dialog,
-  DialogOverlay,
-  DialogTitle
-} from '@headlessui/vue'
 import { useMangaStore } from '@/stores/mangasStore'
 import { useChapterStore } from '@/stores/chaptersStore'
 import { useStatStore } from '@/stores/statsStore'
-import libraryAPI from '@/api/library'
 import TBaseSlider from '@/components/base/TBaseSlider.vue'
 import { useUserInterfaceStore } from '@/stores/userInterfaceStore.js'
 import { useTranslation } from 'i18next-vue'
@@ -195,13 +162,7 @@ export default {
   name: 'Home',
   components: {
     TBaseSlider,
-    CChart,
-    heroIcons,
-    TransitionChild,
-    TransitionRoot,
-    Dialog,
-    DialogOverlay,
-    DialogTitle
+    CChart
   },
   props: [],
   setup () {
@@ -221,17 +182,23 @@ export default {
     const mangasStore = useMangaStore()
     const randomManga = computed(() => mangasStore.getRandomMangas)
     const storeIsLoading = computed(() => mangasStore.getIsLoading)
-    const lastAddedMangas = computed(() => mangasStore.getLastAddedMangas('secondary'))
-    const lastMangasRead = computed(() => mangasStore.getMangasRead('secondary'))
+    const lastAddedMangas = computed(() => mangasStore.getLastAddedMangas('primary'))
+    const lastMangasRead = computed(() => mangasStore.getMangasRead('primary'))
     const topReadMangas = computed(() => mangasStore.getMangasTopRead)
     const mangaCount = computed(() => mangasStore.getMangaCount)
+
+    // 「你在看什么」整块仅在三张卡片都有/至少一张有数据时渲染
+    const showWhatReadings = computed(() => {
+      return (genresStats.value?.labels?.length > 0) ||
+        (topReadMangas.value?.length > 0) ||
+        (stats.value?.authors?.length > 0)
+    })
 
     const suggestions = ref({ data: [], loading: true })
     const topMangas = ref({ data: [], loading: true })
 
     // #endregion
 
-    const selected = reactive({ open: false, data: null })
     // computed
 
     const randMangas = computed(() => {
@@ -264,11 +231,6 @@ export default {
           }
         })
     })
-
-    const showAddmanga = (manga) => {
-      selected.data = manga
-      selected.open = true
-    }
 
     const opts = {
       animation: false,
@@ -332,12 +294,11 @@ export default {
       lastPubChapters,
       stats,
       // end pinia
-      showAddmanga,
-      selected,
       opts,
       heroIcons,
       chapterCount,
-      isLoaded
+      isLoaded,
+      showWhatReadings
     }
   }
 }

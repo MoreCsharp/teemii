@@ -13,15 +13,15 @@
 
     <div v-else-if="hasLeftIconSlot" class="absolute inset-y-0 left-0 flex items-center pl-3">
       <component :is="heroIcons[iconLeft]" v-if="isLoaded && iconLeft"
-                 class="h-5 w-5 text-main-400 dark:text-light-400"/>
+                 class="h-5 w-5 text-main-400 dark:text-light-500"/>
     </div>
 
     <div v-if="inlineAddon" class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-      <span class="text-main-500 sm:text-sm dark:text-light-500">{{ inlineAddon }}</span>
+      <span class="text-sm text-main-500 dark:text-light-300">{{ inlineAddon }}</span>
     </div>
 
     <span v-if="addon"
-          class="inline-flex items-center rounded-l-md border border-r-0 border-main-200 bg-main-50 px-3 text-main-500 dark:text-light-500 sm:text-sm">
+          class="inline-flex items-center rounded-l-md border border-r-0 border-main-200 bg-main-50 px-3 text-sm text-main-500 dark:border-darkMain-300 dark:bg-darkMain-600 dark:text-light-200">
       {{ addon }}
     </span>
 
@@ -98,7 +98,7 @@ const props = defineProps({
   defaultInputClass: {
     type: String,
     default:
-        'block py-2 px-2 font-base sm:text-sm bg-white border w-full border-main-200 rounded-md text-main-900 placeholder-main-300 focus:outline-none focus:ring-1 focus:ring-offset-1 focus:ring-offset-accent-600 focus:ring-white dark:text-light-300 dark:border-darkMain-300 dark:placeholder-darkAccent-400 dark:focus:ring-offset-darkAccent-600 dark:focus:border-darkAccent-600 dark:bg-darkMain-800'
+        'block h-9 w-full rounded-md border border-main-200 bg-white px-2.5 py-1.5 text-sm text-main-900 transition-colors placeholder-main-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/30 dark:border-darkMain-300 dark:bg-darkMain-700 dark:text-light-200 dark:placeholder-light-600 dark:focus:border-darkAccent-400 dark:focus:ring-darkAccent-400/30'
   },
   iconLeft: {
     type: String,
@@ -141,7 +141,7 @@ const inputPaddingClass = computed(() => {
 
 const inputAddonClass = computed(() => {
   if (props.addon) {
-    return 'flex-1 min-w-0 block w-full px-3 py-2 !rounded-none !rounded-r-md'
+    return 'h-9 flex-1 min-w-0 block w-full px-3 py-2 !rounded-none !rounded-r-md'
   } else if (props.inlineAddon) {
     return 'pl-7'
   }
@@ -151,15 +151,15 @@ const inputAddonClass = computed(() => {
 
 const inputInvalidClass = computed(() => {
   if (props.invalid) {
-    return 'border-red-500 ring-red-500 focus:ring-red-500 focus:border-red-500'
+    return 'border-red-500 ring-red-500 focus:border-red-500 focus:ring-red-500/30'
   }
 
-  return 'focus:ring-primary-400 focus:border-primary-400 dark:focus:ring-darkAccent-400 dark:focus:border-darkAccent-400'
+  return 'focus:ring-accent-500 focus:border-accent-500 dark:focus:ring-darkAccent-400 dark:focus:border-darkAccent-400'
 })
 
 const inputDisabledClass = computed(() => {
   if (props.disabled) {
-    return 'border-main-100 dark:border-darkMain-300 bg-main-100 dark:bg-darkMain-300 !text-main-400 dark:!text-darkLight-300 ring-main-200 dark:ring-darkMain-300 focus:ring-main-200 dark:focus:ring-darkMain-300 focus:border-main-100 dark:focus:border-darkMain-300'
+    return 'cursor-not-allowed border-main-200 dark:border-darkMain-300 bg-main-100 dark:bg-darkMain-500 !text-main-400 dark:!text-light-600 ring-0 focus:ring-0 focus:border-main-200 dark:focus:border-darkMain-300'
   }
 
   return ''

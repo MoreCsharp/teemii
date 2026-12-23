@@ -1,30 +1,30 @@
 <template>
   <div class="overflow-hidden mt-4">
-    <div v-if="title" class="mx-1 flex items-center justify-between border-b border-main-200 dark:border-darkMain-600">
-      <h3 class="text-lg sm:text-xl font-medium uppercase tracking-wide dark:text-light-600">
+    <div v-if="title" class="mx-1 flex items-center justify-between border-b border-main-200 pb-2 dark:border-darkMain-300/70">
+      <h3 class="flex items-center gap-2 text-base font-semibold text-main-800 dark:text-light-100 sm:text-lg">
         {{ title }}
         <span
-            class="relative -top-0.5 rounded bg-main-900/90 px-2 py-0.5 text-xs font-medium text-light-200 dark:bg-darkAccent-700 dark:text-light-500">
+            class="rounded-md bg-main-100 px-1.5 py-0.5 text-xs font-medium leading-none text-main-500 dark:bg-darkMain-500 dark:text-light-200">
           {{ slides.length }}
         </span>
       </h3>
-      <div class="hidden ml-4 mt-3 md:flex md:visible">
+      <div class="ml-4 hidden items-center gap-1 md:flex">
         <button type="button" @click="slidePrev()"
-                class="rounded-md border border-transparent px-4 py-2 text-sm font-medium text-accent-400 hover:text-accent-600 dark:text-darkAccent-300 dark:hover:text-darkAccent-400">
-          <ChevronLeftIcon class="h-6 w-6" aria-hidden="true"/>
+                class="rounded-md p-1.5 text-main-500 transition-colors hover:bg-main-100 hover:text-accent-600 dark:text-light-200 dark:hover:bg-darkMain-500 dark:hover:text-darkAccent-300">
+          <ChevronLeftIcon class="h-5 w-5" aria-hidden="true"/>
         </button>
         <button type="button" @click="slideNext()"
-                class="rounded-md border border-transparent px-4 py-2 text-sm font-medium text-accent-400 hover:text-accent-600 dark:text-darkAccent-300 dark:hover:text-darkAccent-400">
-          <ChevronRightIcon class="h-6 w-6" aria-hidden="true"/>
+                class="rounded-md p-1.5 text-main-500 transition-colors hover:bg-main-100 hover:text-accent-600 dark:text-light-200 dark:hover:bg-darkMain-500 dark:hover:text-darkAccent-300">
+          <ChevronRightIcon class="h-5 w-5" aria-hidden="true"/>
         </button>
       </div>
     </div>
     <div ref="carRef"
-         class="flex overflow-x-auto pb-4 sm:gap-x-8
-         scrollbar-thin scrollbar-track-light-300 scrollbar-thumb-main-500 scrollbar-track-rounded-xl scrollbar-thumb-rounded-xl
-         dark:scrollbar-track-darkMain-600 dark:scrollbar-thumb-darkAccent-800">
+         class="flex gap-x-3 overflow-x-auto pb-4 sm:gap-x-5
+         scrollbar-thin scrollbar-track-light-300 scrollbar-thumb-main-300 scrollbar-track-rounded-xl scrollbar-thumb-rounded-xl
+         dark:scrollbar-track-darkMain-600 dark:scrollbar-thumb-darkMain-300">
       <TBasePosterCard @click="selectSlide(index)"
-                       v-show="!contentLoading" class="shrink-0" v-for="(slide, index) in slides"
+                       v-show="!contentLoading" class="w-32 shrink-0 sm:w-44" v-for="(slide, index) in slides"
                        :id="`${uID}-${index}`" :key="slide.id"
                        :to="!selectable ? slide.to : null"
                        :title="slide.title"
@@ -37,7 +37,7 @@
                        :selected="selectedSlideIdx === index"
       />
 
-      <TBasePosterCard v-show="contentLoading" class="shrink-0" v-for="index in 10" :key="index"
+      <TBasePosterCard v-show="contentLoading" class="w-32 shrink-0 sm:w-44" v-for="index in 10" :key="index"
                        :contentLoading="contentLoading"
                        state=0
                        variant="primary"

@@ -1,53 +1,54 @@
 <template>
-  <article class="group mx-auto flex" @click="handleClick">
-    <TBaseContentPlaceholders v-show="contentLoading" class="pl-12">
-      <TBaseContentPlaceholdersBox class="h-[150px] w-[100px] sm:h-[300px] sm:w-[200px]" :rounded="true"/>
+  <article class="group relative w-full cursor-pointer" @click="handleClick">
+    <TBaseContentPlaceholders v-if="contentLoading" class="w-full">
+      <TBaseContentPlaceholdersBox class="aspect-[2/3] w-full" :rounded="true"/>
     </TBaseContentPlaceholders>
 
-    <span v-if="selected" class="absolute left-8 top-4 h-4 w-4 rounded-full bg-accent-500 dark:bg-darkAccent-500">
-      <component :is="heroIcons['CheckIcon']" class="h-4 w-4 text-white"/>
-    </span>
+    <template v-if="!contentLoading">
+      <div
+          class="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-main-100 ring-1 ring-black/5 transition-shadow duration-200 group-hover:shadow-md dark:bg-darkMain-700 dark:ring-white/10">
 
-    <div v-show="!contentLoading" class="rounded-lg p-4 transition-shadow group-hover:shadow-lg">
-      <span v-if="state === 1"
-            class="animate-ping absolute h-4 w-4 rounded-full bg-accent-400 dark:bg-darkAccent-400 opacity-75"></span>
-      <span v-if="state === 1" class="absolute h-4 w-4 rounded-full bg-accent-500 dark:bg-darkAccent-500">
-        <component :is="heroIcons['SearchCircleIcon']" class="h-4 w-4 text-white"/>
-      </span>
-
-      <span v-if="score"
-            class="absolute right-0 top-8 flex items-center justify-center w-12 rounded bg-main-500/90 dark:bg-darkMain-500/90 px-3 py-1 text-xs font-bold text-accent-400 dark:text-darkAccent-400">
-        <component :is="heroIcons['HeartIcon']" class="h-3 w-3 mr-1"/>
-        {{ score }}
-      </span>
-
-      <template v-if="to">
-        <router-link :to="to" class="block">
+        <router-link v-if="to" :to="to" class="block h-full w-full">
           <img :src="image" :alt="title" :class="blurClass"
-               class="h-[150px] w-[100px] sm:h-[300px] sm:w-[200px] rounded-lg object-cover group-hover:border-2 group-hover:border-accent-500 dark:group-hover:border-darkAccent-500 group-hover:filter-none"/>
+               class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"/>
         </router-link>
-      </template>
+        <img v-else :src="image" :alt="title" :class="blurClass"
+             class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"/>
 
-      <img v-else :src="image" :alt="title" :class="blurClass"
-           class="h-[150px] w-[100px] sm:h-[300px] sm:w-[200px] rounded-lg object-cover group-hover:border-2 group-hover:border-accent-500 dark:group-hover:border-darkAccent-500 group-hover:filter-none"/>
+        <span v-if="state === 1"
+              class="absolute left-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent-500/90 dark:bg-darkAccent-500/90">
+          <component :is="heroIcons['ArrowPathIcon']" class="h-3 w-3 animate-spin text-white"/>
+        </span>
 
-      <div class="w-[100px] sm:w-[200px] whitespace-nowrap flex-inline">
-        <div v-if="progress" class="relative mt-2 h-1 w-full sm:w-[200px] rounded bg-main-50 dark:bg-darkMain-300">
-          <div class="h-full bg-accent-600 dark:bg-darkAccent-600" :style="{ width: progress + '%' }"></div>
-        </div>
+        <span v-if="score"
+              class="absolute right-2 top-2 flex items-center gap-0.5 rounded-md bg-black/55 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white backdrop-blur-sm">
+          <component :is="heroIcons['HeartIcon']" class="h-3 w-3 text-accent-300 dark:text-darkAccent-300"/>
+          {{ score }}
+        </span>
 
-        <div :class="variantClass">
-          {{ title }}
-        </div>
+        <span v-if="selected"
+              class="absolute left-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent-500 shadow-sm dark:bg-darkAccent-500">
+          <component :is="heroIcons['CheckIcon']" class="h-3.5 w-3.5 text-white"/>
+        </span>
 
-        <div v-if="tags"
-             class="mt-2 flex items-center justify-between gap-x-1 text-xs text-main-400 dark:text-light-400">
-          <span v-for="(tag, index) in tags.slice(0, 3)" :key="index" class="line-clamp-1 text-ellipsis">
-            {{ tag }}
-          </span>
+        <div v-if="progress"
+             class="absolute inset-x-0 bottom-0 h-1 bg-black/35">
+          <div class="h-full bg-accent-400 dark:bg-darkAccent-400" :style="{ width: progress + '%' }"></div>
         </div>
       </div>
-    </div>
+
+      <div :class="titleClass">
+        {{ title }}
+      </div>
+
+      <div v-if="tags && tags.length"
+           class="mt-1 flex items-center gap-1.5 text-[11px] leading-4 text-light-800 dark:text-light-200">
+        <span v-for="(tag, index) in tags.slice(0, 2)" :key="index"
+              class="truncate rounded bg-main-100 px-1.5 py-0.5 dark:bg-darkMain-600">
+          {{ tag }}
+        </span>
+      </div>
+    </template>
   </article>
 </template>
 
@@ -141,11 +142,11 @@ const blurClass = computed(() => {
   if (props.blurPoster) { return 'blur-lg' } else { return '' }
 })
 
-const variantClass = computed(() => {
+const titleClass = computed(() => {
   return {
-    'text-left uppercase tracking-widest font-medium text-xs mt-4 line-clamp-1 w-[90px] sm:w-[195px] transition duration-100 group-hover:text-accent-500 dark:group-hover:text-darkAccent-500': true, // Common
-    'text-main-700 dark:text-light-500': props.variant === 'primary',
-    'text-main-100 dark:text-light-500': props.variant === 'secondary'
+    'mt-2 line-clamp-2 text-sm font-medium leading-snug text-main-800 transition-colors group-hover:text-accent-500 dark:group-hover:text-darkAccent-400': true,
+    'dark:text-light-100': props.variant === 'primary',
+    'dark:text-light-200': props.variant === 'secondary'
   }
 })
 

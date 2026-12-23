@@ -1,5 +1,5 @@
 <template>
-  <div v-show="isLoaded" class="container mx-auto w-full px-8">
+  <div v-show="isLoaded" class="container mx-auto w-full px-4 sm:px-6 lg:px-8">
     <div v-show="mangaCount<1" class="flex h-screen flex-col items-center justify-center">
       <div class="text-center">
         <img src="/assets/images/empty.png" alt="Empty Shelf" class="mx-auto mb-6 h-52 w-52">
@@ -19,13 +19,13 @@
 
   <div class="container mx-auto" v-if="mangaCount>0 && !storeIsLoading && isLoaded">
     <div
-        class="sticky left-0 top-0 z-20 mx-auto mb-8 h-full w-full rounded-b-lg bg-white/80 px-8 backdrop-blur-xl transition-all duration-100 dark:bg-darkMain-800/80">
+        class="sticky left-0 top-0 z-20 mx-auto mb-8 w-full rounded-b-lg border-b border-main-200/80 bg-white/85 px-4 backdrop-blur-xl transition-all duration-100 dark:border-darkMain-300/40 dark:bg-darkMain-800/85 sm:px-6 lg:px-8">
       <div class="grid w-full pt-4 sm:grid-cols-3 ">
         <div class="hidden sm:flex">
           <div class="flex items-center">
             <div class="flex-none">
-              <p class="text-base dark:text-light-50"> {{ t('navigation.collection') }} </p>
-              <p class="text-xs tracking-tight dark:text-light-600"><b>{{ mangaCount }}</b> {{ t('general.mangas') }}
+              <h1 class="text-lg font-semibold text-main-900 dark:text-light-100"> {{ t('navigation.collection') }} </h1>
+              <p class="mt-1 text-xs tracking-tight text-main-500 dark:text-light-600"><b>{{ mangaCount }}</b> {{ t('general.mangas') }}
               </p>
             </div>
           </div>
@@ -163,9 +163,9 @@
     </div>
 
     <!-- Tab 0: 书库（全部漫画网格） -->
-    <div v-if="tabs[0].current">
-      <div v-if="filteredMangas.length > 0" class="flex">
-        <div class="grow">
+    <div v-if="tabs[0].current" class="pb-8">
+      <div v-if="filteredMangas.length > 0" class="relative flex">
+        <div class="min-w-0 grow">
           <TBaseGrid id="mangas" :key="gridKey">
             <TBasePosterCard v-for="(manga) in filteredMangas" :key="manga.id"
                              :id="`manga-${(manga.canonicalTitle || '#')[0].toUpperCase()}`"
@@ -181,11 +181,11 @@
             </TBasePosterCard>
           </TBaseGrid>
         </div>
-        <div
-            class="fixed right-0 top-0 m-2 flex h-screen flex-col items-center justify-center space-y-1 text-accent-500
-            dark:text-darkAccent-400">
+        <!-- 字母快速索引：精致悬浮胶囊，仅书库 Tab 且有字母项时显示 -->
+        <div v-if="tabs[0].current && filterAlphabet.length > 0"
+             class="sticky top-24 ml-3 hidden h-fit shrink-0 flex-col items-center gap-0.5 self-start rounded-full border border-main-200/80 bg-white/75 px-1.5 py-3 backdrop-blur-xl dark:border-darkMain-300/50 dark:bg-darkMain-600/70 xl:flex">
           <a v-for="letter in filterAlphabet" :key="letter" @click.prevent="scrollTo(letter)" href="#"
-             class="cursor-pointer text-sm hover:text-accent-700 dark:hover:text-darkAccent-200">
+             class="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-[11px] font-medium text-main-500 transition-colors hover:bg-accent-100 hover:text-accent-700 dark:text-light-500 dark:hover:bg-darkAccent-700/60 dark:hover:text-darkAccent-200">
             {{ letter }}
           </a>
         </div>

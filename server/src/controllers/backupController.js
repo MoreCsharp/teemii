@@ -1,5 +1,5 @@
 const { logger } = require('../loaders/logger')
-const { listAllBackups, backup, restore } = require('../services/backupService')
+const { listAllBackups, backup, restore, deleteBackup: deleteBackupService } = require('../services/backupService')
 const path = require('path')
 const fs = require('fs')
 const { BACKUP_DIR } = require('../loaders/configManager')
@@ -31,6 +31,19 @@ module.exports = class BackupController {
     } catch (e) {
       logger.error({ e }, 'Error processing backup request')
       res.status(500).send('Error processing backup request')
+    }
+  }
+
+  async deleteBackup (req, res) {
+    try {
+      const target = req.body?.path || req.body?.file || req.query?.path
+      const result = await deleteBackupService(target)
+      res.json({ success: true, ...result })
+    } catch (e) {
+      const status = e.statusCode === 400 ? 400 : (e.statusCode === 404 ? 404 : 500)
+      const message = status === 500 ? 'Error processing backup request' : e.message
+      logger.error({ e }, 'Error deleting backup')
+      res.status(status).json({ success: false, message })
     }
   }
 
