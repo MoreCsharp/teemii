@@ -214,6 +214,26 @@ class ORMService {
     // await downAllMigration(this.sequelize)
   }
 
+  /**
+   * 全新建库（ormSync 直接建出最新表结构）后，将当前内置迁移全部标记为已执行，
+   * 避免下次重启时重复 addColumn / createTable 报错或刷告警。
+   */
+  async markAllMigrationsApplied () {
+    const migrationsDir = path.join(process.cwd(), '/migrations')
+    const files = await fs.readdir(migrationsDir)
+    const migrationNameRegex = /^\d{14}-.+\.js$/
+    const validMigrations = files.filter(filename => migrationNameRegex.test(filename))
+
+    await this.sequelize.query('CREATE TABLE IF NOT EXISTS `SequelizeMeta` (`name` VARCHAR(255) NOT NULL UNIQUE PRIMARY KEY);')
+    for (const name of validMigrations) {
+      await this.sequelize.query('INSERT OR IGNORE INTO `SequelizeMeta` (name) VALUES (:name)', {
+        type: Sequelize.QueryTypes.INSERT,
+        replacements: { name }
+      })
+    }
+    logger.info(`✓ Marked ${validMigrations.length} built-in migrations as applied`)
+  }
+
   async connect (conf) {
     const sequelize = new Sequelize({
       dialect: conf.dialect,

@@ -12,6 +12,10 @@ async function ormSync (force = false) {
   return results
 }
 
+async function ormMarkAllMigrationsApplied () {
+  return await orm.markAllMigrationsApplied()
+}
+
 async function checkApplyMigrations () {
   try {
     const results = await orm.checkApplyMigrations()
@@ -66,4 +70,4 @@ async function ormConnect (path) {
   }
 }
 
-module.exports = { ormConnect, ormSync }
+module.exports = { ormConnect, ormSync, ormMarkAllMigrationsApplied }

@@ -8,7 +8,7 @@ const loaders = require('./src/loaders/index.js')
 const fs = require('fs')
 const path = require('path')
 const { configManager } = require('./src/loaders/configManager.js')
-const { startDatabase, createDefaultJobs } = require('./src/services/setupService')
+const { startDatabase, autoInitialize, createDefaultJobs } = require('./src/services/setupService')
 const { logger } = require('./src/loaders/logger')
 const { backup } = require('./src/services/backupService')
 const { LOGS_DIR } = require('./src/loaders/configManager')
@@ -24,10 +24,19 @@ async function startServer () {
     const name = packageJson.name
     const author = packageJson.author
 
-    await backup()
+    // 首次启动直接自动完成数据目录、数据库与默认配置初始化，开箱即用
+    const isFirstLaunch = !configManager.setupCompleted
+    if (isFirstLaunch) {
+      logger.info('First launch detected, auto-initializing data directory and database...')
+      await autoInitialize()
+    } else {
+      await backup()
+    }
 
     await loaders.load()
-    const dbReady = await startDatabase({ path: configManager.get('databasePath') })
+    const dbReady = isFirstLaunch
+      ? true
+      : await startDatabase({ path: configManager.get('databasePath') })
     if (!dbReady) {
       console.error('Database is not ready')
     } else {

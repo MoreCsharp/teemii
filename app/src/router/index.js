@@ -7,7 +7,6 @@ import Chapter from '../views/chapter.vue'
 import ActivityView from '../views/activity.vue'
 import settingsView from '../views/settingsView.vue'
 import loginView from '../views/login.vue'
-import Wizard from '../views/setup/wizard.vue'
 import NotFound from '@/views/NotFound.vue'
 import { backendSys } from '@/global.js'
 import apiLibrary from './../api/library.js'
@@ -50,10 +49,7 @@ const routes = [
   },
   {
     path: '/wizard',
-    component: Wizard,
-    name: 'Wizard',
-    props: true,
-    meta: { layout: 'empty' }
+    redirect: '/'
   },
   {
     path: '/settings',
@@ -87,16 +83,12 @@ const router = createRouter({
  */
 router.beforeEach(async (to, from, next) => {
   try {
-    // only if not /wizard
-    if (to.path !== '/wizard') {
-      // Handle system status check
-      if (!await checkAndHandleSystemStatus(to, next)) return
+    // 拉取系统状态（填充版本号/运行时长等元信息）
+    await refreshSystemStatus()
 
-      // Handle user authentication and redirection if necessary
-      if (!await checkAndHandleUserAuthentication(to, next)) return
-    }
+    // 检查是否开启了访问鉴权
+    if (!await checkAndHandleUserAuthentication(to, next)) return
 
-    // Proceed with the navigation if all checks pass
     next()
   } catch (error) {
     console.error('Error during route resolution:', error)
@@ -105,29 +97,16 @@ router.beforeEach(async (to, from, next) => {
 })
 
 /**
- * Checks and handles the system status. Redirects to set up wizard if needed.
- * @param {Object} to - The target route object.
- * @param {Function} next - The next method to resolve the navigation.
- * @returns {Promise<boolean>} - Returns true if the navigation should proceed.
+ * Fetches system runtime metadata from /api/v1/setup.
  */
-async function checkAndHandleSystemStatus (to, next) {
+async function refreshSystemStatus () {
   const systemStatusResponse = await apiLibrary.getSystemStatus()
 
   if (systemStatusResponse.success) {
     backendSys.value = systemStatusResponse.body
-    if (!systemStatusResponse.body.setupCompleted && to.path !== '/wizard') {
-      next('/wizard')
-      return false
-    }
   } else {
     console.error('Failed to get system status:', systemStatusResponse.statusText)
-    if (systemStatusResponse.status !== 500 && systemStatusResponse.status !== 429) {
-      next('/wizard')
-      return false
-    }
   }
-
-  return true
 }
 
 /**

@@ -1,4 +1,4 @@
-const { ormConnect, ormSync } = require('../loaders/orm')
+const { ormConnect, ormSync, ormMarkAllMigrationsApplied } = require('../loaders/orm')
 const { logger } = require('../loaders/logger')
 const os = require('./osService')
 const path = require('path')
@@ -6,7 +6,7 @@ const queueManager = require('../libra/queues/QueueManager')
 const MaintenanceWorker = require('../libra/workers/MaintenanceWorker')
 const ComputeReadingWorker = require('../libra/workers/ComputeReadingWorker')
 const { QueueMode } = require('../libra/queues/Queue')
-const { configManager, BACKUP_DIR, LOGS_DIR, CONFIG_DIR, TEMP_DIR } = require('../loaders/configManager')
+const { configManager, BACKUP_DIR, LOGS_DIR, CONFIG_DIR, TEMP_DIR, SQLITE_DIR, MEDIAS_DIR } = require('../loaders/configManager')
 const libraryScan = require('./libraryScanService')
 const { CronJob } = require('cron')
 
@@ -108,6 +108,7 @@ async function createStorage (options) {
     await os.mkdir(path.join(options.path, 'covers'))
     await os.mkdir(path.join(options.path, 'posters'))
     await os.mkdir(path.join(options.path, 'banners'))
+    await os.mkdir(path.join(options.path, 'chapter-covers'))
 
     await os.mkdir(BACKUP_DIR)
     await os.mkdir(LOGS_DIR)
@@ -145,12 +146,37 @@ async function createDatabase (options) {
   try {
     await ormConnect(options.path)
     await ormSync()
+    await ormMarkAllMigrationsApplied()
     logger.info('✓ Database Initialized')
     return true
   } catch (error) {
     console.error('createDatabase error', error)
     throw error
   }
+}
+
+/**
+ * 首次启动自动初始化（无需前端向导）：
+ * 创建数据目录、初始化 SQLite 数据库、生成加密密钥并落盘默认配置。
+ */
+async function autoInitialize () {
+  const services = require('./index')
+
+  await os.mkdir(SQLITE_DIR)
+  await createStorage({ path: MEDIAS_DIR })
+  configManager.set('storagePath', MEDIAS_DIR)
+
+  const dbFullPath = path.join(SQLITE_DIR, 'teemii.db')
+  await createDatabase({ path: dbFullPath })
+  configManager.set('databasePath', dbFullPath)
+
+  await configManager.loadSecretKey()
+  await services.preferences.initializeUserPreferences()
+  await configManager.saveConfig()
+  configManager.setSetupCompleted(true)
+
+  logger.info('✓ First launch auto-initialization completed')
+  return true
 }
 
 async function startDatabase (options) {
@@ -173,6 +199,7 @@ module.exports = {
   createStorage,
   createDatabase,
   startDatabase,
+  autoInitialize,
   createDefaultJobs,
   checkValidPath,
   getLocalScanSchedulerInfo
