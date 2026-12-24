@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 ########## Stage 1: 前端构建 ##########
-FROM node:20-bookworm-slim AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:20-bookworm-slim AS frontend-builder
 
 ARG BUILD_DATE
 ARG VERSION=local
