@@ -1,48 +1,40 @@
-# Teemii 纯本地版：单容器、单端口（8080）
+# Teemii Local：纯本地直读漫画库（单容器、单端口 8080）
 #
-# 构建与启动：
+# 快速启动（拉取 GitHub Actions 自动构建镜像）：
+#   docker compose up -d
+#
+# 如需本地从源码自行构建，可取消注释下面的 build 段后执行：
 #   docker compose up -d --build
-# 迁到飞牛 NAS 时，只需把整个项目目录（含 ./data）拷过去，再执行上面的命令即可。
-#
-# 说明：
-#   - 前端已由根目录 Dockerfile 的 frontend-builder 阶段构建并打进后端镜像，
-#     不再需要单独的 teemii-frontend / nginx 容器。
-#   - 后端同一端口同时提供 /api、/socket.io 与前端静态资源，
-#     所以只映射 8080:8080（不设 SOCKET_IO_PORT）。
 services:
   teemii:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        VERSION: local
-    image: teemii-local:latest
+    image: ghcr.io/morecsharp/teemii:latest
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile
     container_name: teemii
     restart: unless-stopped
     ports:
       - "8080:8080"
     volumes:
-      # 数据卷：sqlite 数据库、配置、日志、封面/缩略图等全部落在 /data
+      # 数据目录：SQLite 数据库、配置、日志、封面与缩略图缓存
       - ./data:/data
-      # 漫画目录（可选，按实际路径修改）：容器内路径 /manga，只读挂载。
-      # 挂好后在 Teemii 界面「设置 → 本地库 / 扫描目录」里添加 /manga 即可。
+      # 漫画目录（只读挂载即可，可按需挂载多个目录；启动后在「目录」页浏览添加）
       # - /path/to/manga:/manga:ro
     environment:
       - TZ=Asia/Shanghai
       - EXPRESS_PORT=8080
       - TEEMII_DATA_PATH=/data
       - TEEMII_FRONTEND_DIST=/app/frontend-dist
-      # 本地库定时扫描（每 10 分钟一次）
+      # 定时扫描频率（默认每 10 分钟扫描一次）
       - TEEMII_SCAN_CRON=*/10 * * * *
-      # libvips 关闭向量化重采样，避免本机/部分 CPU 上缩略图全白
+      # 关闭 libvips 向量化重采样，规避部分 CPU 平台缩略图全白问题
       - VIPS_NOVECTOR=1
-      # 按需放宽/收紧归档读取并发（可选）
+      # 可选：调整 RAR / 7z 解压读取并发上限（默认 4）
       # - TEEMII_UNRAR_CONCURRENCY=4
       # - TEEMII_7Z_CONCURRENCY=4
     healthcheck:
       test:
         - CMD-SHELL
-        # 首启未完成 setup 时 /api 会返回 403，仍视为存活（只看是否 <500）
         - node -e "fetch('http://127.0.0.1:8080/api/v1/ping').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
       interval: 30s
       timeout: 10s
